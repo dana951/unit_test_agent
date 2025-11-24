@@ -3,7 +3,7 @@
 import click
 
 
-@click.group()
+@click.group(invoke_without_command=True) #todo: remove "invoke_without_command=True"
 @click.pass_context
 def cli(ctx: click.Context) -> None:
     """Command group for the Unit Test AI Agent. Add subcommands later."""
