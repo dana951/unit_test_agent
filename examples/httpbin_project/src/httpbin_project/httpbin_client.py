@@ -18,11 +18,11 @@ class HttpBinError(Exception):
 class HttpMethod(Enum):
     """HTTP methods supported by the client."""
 
-    GET = "GET"
-    POST = "POST"
-    PUT = "PUT"
-    PATCH = "PATCH"
-    DELETE = "DELETE"
+    GET = "get"
+    POST = "post"
+    PUT = "put"
+    PATCH = "patch"
+    DELETE = "delete"
 
 
 class HttpBinClient:
@@ -62,6 +62,7 @@ class HttpBinClient:
         url = f"{self._base_url}/status/{code}"
 
         try:
+            print(f'Sending {method_name} request to {url} with timeout={timeout}')
             resp = requests.request(method_name, url, timeout=timeout)
         except requests.exceptions.ConnectionError as exc:
             raise HttpBinError("connection error communicating with httpbin") from exc
