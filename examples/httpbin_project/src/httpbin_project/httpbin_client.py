@@ -11,8 +11,6 @@ from enum import Enum
 import requests
 
 
-__all__ = ["HttpBinClient", "HttpBinError", "HttpMethod"]
-
 class HttpBinError(Exception):
     """Base error for HttpBin client."""
 
@@ -50,18 +48,21 @@ class HttpBinClient:
             requests.Response: the raw response returned by httpbin.
 
         Raises:
-            HttpBinError: for invalid status codes or network/transport errors
-            (connection errors, timeouts, etc.).
+            ValueError: for invalid status codes or invalid `method` values.
+            HttpBinError: for network/transport errors (connection errors,timeouts).
         """
-        m = method.value
+
+        if not isinstance(method, HttpMethod):
+            raise ValueError(f"invalid HTTP method: {method!r}")
 
         if not (100 <= code <= 599):
-            raise HttpBinError(f"invalid status code: {code}")
+            raise ValueError(f"invalid status code: {code}")
 
+        method_name = method.value
         url = f"{self._base_url}/status/{code}"
 
         try:
-            resp = requests.request(m, url, timeout=timeout)
+            resp = requests.request(method_name, url, timeout=timeout)
         except requests.exceptions.ConnectionError as exc:
             raise HttpBinError("connection error communicating with httpbin") from exc
         except requests.exceptions.Timeout as exc:
@@ -91,3 +92,5 @@ class HttpBinClient:
         """Perform DELETE /status/{code}."""
         return self._status(code, HttpMethod.DELETE, timeout=timeout)
 
+
+__all__ = ["HttpBinClient", "HttpBinError", "HttpMethod"]
