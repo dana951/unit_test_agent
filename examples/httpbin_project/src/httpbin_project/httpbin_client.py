@@ -25,37 +25,62 @@ class HttpBinClient:
         self.base_url = base_url.rstrip("/")
 
     def status(self, code: int, *, timeout: Optional[float] = 10.0) -> requests.Response:
-        """Call the /status/:code endpoint.
+        """Alias for GET /status/{code} kept for backward compatibility.
 
-        The endpoint returns a response with the requested status code. This
-        method will raise HttpBinError for network problems. The caller should
-        inspect the returned Response for status-specific handling.
-
-        Args:
-            code: HTTP status code to request (e.g. 200, 404, 500).
-            timeout: Request timeout in seconds.
-
-        Returns:
-            requests.Response from the server.
-
-        Raises:
-            HttpBinError: For network errors or invalid input.
+        Prefer the explicit method names like :meth:`get_status` for clarity.
         """
+        return self.get_status(code, timeout=timeout)
+
+    def _status(self, code: int, method: str = "GET", *, timeout: Optional[float] = 10.0, **kwargs) -> requests.Response:
+        """Generalized caller for the /status/{code} endpoint.
+
+        This wraps :func:`requests.request` to support DELETE/GET/PATCH/POST/PUT
+        using the same URI pattern. It raises small, specific exceptions for
+        common failure modes while keeping the public surface minimal.
+        """
+        method = method.upper()
+        if method not in {"GET", "POST", "PUT", "PATCH", "DELETE"}:
+            raise ValueError(f"unsupported HTTP method for status endpoint: {method}")
+
         if not (100 <= code <= 599):
             raise HttpBinError(f"invalid status code: {code}")
 
         url = f"{self.base_url}/status/{code}"
 
         try:
-            resp = requests.get(url, timeout=timeout)
-        except requests.RequestException as exc:
+            resp = requests.request(method, url, timeout=timeout, **kwargs)
+        except requests.exceptions.SSLError as exc:
+            raise HttpBinError("ssl error communicating with httpbin") from exc
+        except requests.exceptions.ConnectionError as exc:
+            raise HttpBinError("connection error communicating with httpbin") from exc
+        except requests.exceptions.TooManyRedirects as exc:
+            raise HttpBinError("too many redirects when contacting httpbin") from exc
+        except requests.exceptions.Timeout as exc:
+            raise HttpBinError("request to httpbin timed out") from exc
+        except requests.exceptions.RequestException as exc:
             raise HttpBinError("network error communicating with httpbin") from exc
 
-        # httpbin returns the requested status code directly. The caller will
-        # usually want to handle specific status codes (redirects, client
-        # errors, server errors) — we return the Response so callers have full
-        # control.
         return resp
+
+    def get_status(self, code: int, *, timeout: Optional[float] = 10.0, **kwargs) -> requests.Response:
+        """Perform GET /status/{code}."""
+        return self._status(code, "GET", timeout=timeout, **kwargs)
+
+    def post_status(self, code: int, *, timeout: Optional[float] = 10.0, **kwargs) -> requests.Response:
+        """Perform POST /status/{code}."""
+        return self._status(code, "POST", timeout=timeout, **kwargs)
+
+    def put_status(self, code: int, *, timeout: Optional[float] = 10.0, **kwargs) -> requests.Response:
+        """Perform PUT /status/{code}."""
+        return self._status(code, "PUT", timeout=timeout, **kwargs)
+
+    def patch_status(self, code: int, *, timeout: Optional[float] = 10.0, **kwargs) -> requests.Response:
+        """Perform PATCH /status/{code}."""
+        return self._status(code, "PATCH", timeout=timeout, **kwargs)
+
+    def delete_status(self, code: int, *, timeout: Optional[float] = 10.0, **kwargs) -> requests.Response:
+        """Perform DELETE /status/{code}."""
+        return self._status(code, "DELETE", timeout=timeout, **kwargs)
 
 
 __all__ = ["HttpBinClient", "HttpBinError"]
