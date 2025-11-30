@@ -1,6 +1,7 @@
 from dotenv import load_dotenv
 from agents import Agent, Runner, trace, function_tool, gen_trace_id
 from textwrap import dedent
+from typing import Optional
 
 load_dotenv(override=True)
 
@@ -52,15 +53,50 @@ agent = Agent(name="Unit Test AI Agent",
               model=MODEL)
 
 
-async def generate_unit_tests(path: str):
+async def generate_unit_tests(path: str, import_path: Optional[str] = None):
+    """
+    Generate unit tests for a Python file.
+    
+    Args:
+        path: Path to the Python file to generate tests for
+        import_path: The correct Python import path for this file (e.g., 'httpbin_project.httpbin_client')
+                    If not provided, will be determined by import_path_resolver
+    """
     trace_id = gen_trace_id()
-    with trace("DANA_TRACE", trace_id=trace_id):
+    print(f'trace: https://platform.openai.com/logs/trace?trace_id={trace_id}')
+    with trace("UNIT_TEST", trace_id=trace_id):
         with open(path, 'rt') as file:
             code_to_test = file.read()
-        print(f'Generating unit tests for code at: {path}, trace_id={trace_id}')
-        result = await Runner.run(agent, f"Generate unit tests for the following code:\n\n{code_to_test}")
-        print(f'Finished unit tests generation, trace_id={trace_id}')
-        return result
+        
+        # Use provided import path or raise error (should be determined beforehand)
+        if not import_path:
+            raise ValueError(f"import_path must be provided for file: {path}")
+        
+        print(f'Generating unit tests for "{path}", trace_id={trace_id}')
+        print(f'Using import path: {import_path}')
+        
+        # Enhanced prompt with file path and import instructions
+        prompt = f"""Generate unit tests for the following Python file.
+
+**File Path:** {path}
+**Module Import Path:** {import_path}
+
+**IMPORTANT - Import Instructions:**
+- Use the exact module import path provided above: `{import_path}`
+- DO NOT use placeholders like 'your_module' or generic names
+- Import classes/functions using: `from {import_path} import ClassName, FunctionName`
+- If the file is in a package, use the full dotted path (e.g., `httpbin_project.httpbin_client`)
+
+**Code to Test:**
+```python
+{code_to_test}
+```
+
+Generate comprehensive unit tests following the instructions in your system prompt. Use the correct import path as specified above."""
+        
+        result = await Runner.run(agent, prompt)
+        print(f'Finished unit tests generation for "{path}", trace_id={trace_id}')
+        return result.final_output
 
 if __name__ == "__main__":
     import asyncio
