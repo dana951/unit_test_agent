@@ -2,12 +2,11 @@ from dotenv import load_dotenv
 from agents import Agent, Runner, trace, function_tool, gen_trace_id
 from textwrap import dedent
 from typing import Optional
+from .logger import get_logger
 
 load_dotenv(override=True)
 
-# agent = Agent(name="Unit Test AI Agent", 
-#               instructions="You are a joke teller",
-#               model="litellm/ollama/llama3.2")
+logger = get_logger(__name__)
 
 MODEL = "gpt-4o-mini"
 INSTRUCTION =  dedent("""You are an Expert Python Unit Test Engineer.
@@ -63,7 +62,7 @@ async def generate_unit_tests(path: str, import_path: Optional[str] = None):
                     If not provided, will be determined by import_path_resolver
     """
     trace_id = gen_trace_id()
-    print(f'trace: https://platform.openai.com/logs/trace?trace_id={trace_id}')
+    logger.debug(f'trace: https://platform.openai.com/logs/trace?trace_id={trace_id}')
     with trace("UNIT_TEST", trace_id=trace_id):
         with open(path, 'rt') as file:
             code_to_test = file.read()
@@ -72,8 +71,8 @@ async def generate_unit_tests(path: str, import_path: Optional[str] = None):
         if not import_path:
             raise ValueError(f"import_path must be provided for file: {path}")
         
-        print(f'Generating unit tests for "{path}", trace_id={trace_id}')
-        print(f'Using import path: {import_path}')
+        logger.info(f'Generating unit tests for "{path}", trace_id={trace_id}')
+        logger.debug(f'Using import path: {import_path}')
         
         # Enhanced prompt with file path and import instructions
         prompt = f"""Generate unit tests for the following Python file.
@@ -95,7 +94,7 @@ async def generate_unit_tests(path: str, import_path: Optional[str] = None):
 Generate comprehensive unit tests following the instructions in your system prompt. Use the correct import path as specified above."""
         
         result = await Runner.run(agent, prompt)
-        print(f'Finished unit tests generation for "{path}", trace_id={trace_id}')
+        logger.info(f'Finished unit tests generation for "{path}", trace_id={trace_id}')
         return result.final_output
 
 if __name__ == "__main__":
