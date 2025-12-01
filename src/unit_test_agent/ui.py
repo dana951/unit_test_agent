@@ -4,6 +4,7 @@ import gradio as gr
 from pathlib import Path
 
 from .workflow import run_workflow_async
+from .logger import get_logger
 
 
 class UnitTestUI:
@@ -19,6 +20,7 @@ class UnitTestUI:
         """
         self.root_dir = root_dir
         self.output_dir = output_dir
+        self.logger = get_logger(__name__)
     
     def _has_python_files(self, path: Path) -> bool:
         """Check if a directory contains any .py files (recursively)."""
@@ -363,25 +365,20 @@ class UnitTestUI:
         Args:
             selected_files: JSON string of selected file paths
         """
-        print(f"\n{'='*60}")
-        print(f"DEBUG: Received input: {selected_files}")
-        print(f"DEBUG: Root dir: {self.root_dir}")
-        print(f"DEBUG: Output dir: {self.output_dir}")
-        print(f"DEBUG: Type: {type(selected_files)}")
+        self.logger.debug(f"Received input: {selected_files}")
+        self.logger.debug(f"Root dir: {self.root_dir}")
+        self.logger.debug(f"Output dir: {self.output_dir}")
         
         try:
             selected_paths = json.loads(selected_files) if selected_files else []
         except json.JSONDecodeError as e:
-            print(f"ERROR: JSON decode failed: {e}")
+            self.logger.error(f"JSON decode failed: {e}")
             selected_paths = []
         
-        # Print for debugging
-        print("\n" + "=" * 60)
-        print("🤖 UNIT TEST AGENT - Selected Files and Folders:")
-        print("=" * 60)
+        self.logger.info("🤖 UNIT TEST AGENT - Selected Files and Folders:")
         
         if not selected_paths:
-            print("❌ No files or folders selected!")
+            self.logger.warning("No files or folders selected!")
             return "No files or folders selected."
         
         files = []
@@ -390,18 +387,16 @@ class UnitTestUI:
         for path in selected_paths:
             if Path(path).is_file():
                 files.append(path)
-                print(f"  📄 FILE: {path}")
+                self.logger.info(f"  📄 FILE: {path}")
             else:
                 folders.append(path)
-                print(f"  📁 FOLDER: {path}")
+                self.logger.info(f"  📁 FOLDER: {path}")
         
-        print("-" * 60)
-        print(f"Total: {len(files)} files, {len(folders)} folders")
-        print("=" * 60 + "\n")
+        self.logger.info(f"Total: {len(files)} files, {len(folders)} folders")
         
         if files:
             # Run workflow for all selected files
-            print(f'Running workflow for {len(files)} file(s)')
+            self.logger.info(f'Running workflow for {len(files)} file(s)')
             
             # Run async workflow
             try:
@@ -427,7 +422,7 @@ class UnitTestUI:
                 return result
             except Exception as e:
                 error_msg = f"❌ Error running workflow: {str(e)}"
-                print(error_msg)
+                self.logger.error(error_msg, exc_info=True)
                 return error_msg
         
         return "No files to process."
