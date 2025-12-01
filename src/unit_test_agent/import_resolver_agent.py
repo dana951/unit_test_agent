@@ -1,6 +1,5 @@
 """Module for determining correct import paths using LLM analysis."""
 
-import os
 import json
 from pathlib import Path
 from typing import List, Optional
@@ -8,8 +7,11 @@ from pydantic import BaseModel, Field
 from dotenv import load_dotenv
 from agents import Agent, Runner, trace, gen_trace_id
 from textwrap import dedent
+from .logger import get_logger
 
 load_dotenv(override=True)
+
+logger = get_logger(__name__)
 
 
 class FileImport(BaseModel):
@@ -146,10 +148,9 @@ async def determine_import_paths(
     # Build project structure representation
     project_structure = build_project_structure_text(root_path)
     
-    print(f'DEBUG: Project structure:\n {project_structure}')
-    print(f'DEBUG: File paths: {file_paths}')
-    print(f'DEBUG: Output directory: {output_dir}')
- 
+    logger.debug(f'Project structure:\n {project_structure}')
+    logger.debug(f'File paths: {file_paths}')
+    logger.debug(f'Output directory: {output_dir}')
 
     # Create prompt
     prompt = f"""Analyze the following Python project and determine the correct import paths for the specified files.
@@ -167,17 +168,17 @@ async def determine_import_paths(
 """
     
     trace_id = gen_trace_id()
-    print(f'[Import Path Resolver] Determining import paths for {len(file_paths)} files, trace_id={trace_id}')
+    logger.info(f'Determining import paths for {len(file_paths)} files, trace_id={trace_id}')
     
     with trace("IMPORT_PATH_RESOLUTION", trace_id=trace_id):
-        print(f'trace: https://platform.openai.com/logs/trace?trace_id={trace_id}')
+        logger.debug(f'trace: https://platform.openai.com/logs/trace?trace_id={trace_id}')
         result = await Runner.run(agent, prompt)
         
         # With output_type=FileImportList, the framework automatically parses and validates
         # The result.final_output should be an FileImportList instance
         file_imports = result.final_output.file_imports
-        print(f'[Import Path Resolver] Successfully determined {len(file_imports)} import paths')
-        print(f'DEBUG: File imports: {file_imports}')
-        print(f'DEBUG: File imports type: {type(file_imports)}')
+        logger.info(f'Successfully determined {len(file_imports)} import paths')
+        logger.debug(f'File imports: {file_imports}')
+        logger.debug(f'File imports type: {type(file_imports)}')
         return file_imports
 
