@@ -1,39 +1,36 @@
 """CLI for unit_test_agent using Click."""
 
 import click
-import os
 from pathlib import Path
 from .gradio_file_selector import create_interface
 
 
 @click.command()
 @click.option(
-    "--output",
-    type=click.Path(exists=False, file_okay=False, dir_okay=True, writable=True),
-    default=None,
-    help="Directory to save generated unit tests"
+    "--project-root", "-p",
+    type=click.Path(exists=True, file_okay=False, dir_okay=True, readable=True),
+    required=True,
+    help="Root directory of the project containing Python files to test."
 )
-def cli(output: str) -> None:
-    """
-    Launch the Unit Test AI Agent Gradio interface.
-    
+@click.option(
+    "--tests-dir", "-t",
+    type=click.Path(exists=False, file_okay=False, dir_okay=True, writable=True),
+    required=True,
+    help="Directory where generated unit tests will be saved."
+)
+def cli(project_root: str, tests_dir: str) -> None:
+    """    
     Opens a web interface to select Python files and generate unit tests.
     """
-    # Get current working directory as root
-    root_dir = os.getcwd()
+    # Convert project_root to absolute path
+    root_dir = str(Path(project_root).resolve())
     
-    # Set output directory (default to 'tests' in root_dir if not specified)
-    if output is None:
-        output_dir = str(Path(root_dir) / "tests")
-    else:
-        output_dir = os.path.abspath(output)
-    
-    # Create output directory if it doesn't exist
-    Path(output_dir).mkdir(parents=True, exist_ok=True)
+    # Convert tests_dir to absolute path
+    output_dir = str(Path(tests_dir).resolve())
     
     click.echo(f"🚀 Launching Unit Test Agent...")
-    click.echo(f"   Root directory: {root_dir}")
-    click.echo(f"   Output directory: {output_dir}")
+    click.echo(f"   Project root directory: {root_dir}")
+    click.echo(f"   Unit tests output directory: {output_dir}")
     click.echo(f"   Opening browser at http://127.0.0.1:7860")
     
     # Launch Gradio interface

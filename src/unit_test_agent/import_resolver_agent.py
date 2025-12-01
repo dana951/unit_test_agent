@@ -18,7 +18,7 @@ class FileImport(BaseModel):
     import_path: str = Field(description="The Python import path to use in test files")
 
 
-class ImportPathResponse(BaseModel):
+class FileImportList(BaseModel):
     """Response containing import paths for multiple files."""
     file_imports: List[FileImport] = Field(description="List of file import mappings")
 
@@ -121,7 +121,7 @@ def create_import_path_agent() -> Agent:
         name="Import Path Resolver",
         instructions=IMPORT_PATH_AGENT_INSTRUCTIONS,
         model="gpt-4o-mini",
-        output_type=ImportPathResponse
+        output_type=FileImportList
     )
 
 
@@ -173,8 +173,8 @@ async def determine_import_paths(
         print(f'trace: https://platform.openai.com/logs/trace?trace_id={trace_id}')
         result = await Runner.run(agent, prompt)
         
-        # With output_type=ImportPathResponse, the framework automatically parses and validates
-        # The result.final_output should be an ImportPathResponse instance
+        # With output_type=FileImportList, the framework automatically parses and validates
+        # The result.final_output should be an FileImportList instance
         file_imports = result.final_output.file_imports
         print(f'[Import Path Resolver] Successfully determined {len(file_imports)} import paths')
         print(f'DEBUG: File imports: {file_imports}')

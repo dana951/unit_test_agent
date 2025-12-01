@@ -432,19 +432,14 @@ def get_selected_paths():
     return "[]"
 
 
-def create_interface(root_dir: Optional[str] = None, output_dir: Optional[str] = None):
+def create_interface(root_dir: str, output_dir: str):
     """
     Create and return the Gradio interface.
     
     Args:
-        root_dir: Root directory to display (defaults to current working directory)
-        output_dir: Output directory for generated tests (defaults to 'tests' in root_dir)
-    """
-    if root_dir is None:
-        root_dir = os.getcwd()
-    if output_dir is None:
-        output_dir = str(Path(root_dir) / "tests")
-    
+        root_dir: Python project root directory to display
+        output_dir: Output directory for generated tests
+    """    
     tree = build_tree_structure(root_dir)
     tree_html = generate_tree_html(tree, root_dir)
     
@@ -496,16 +491,3 @@ def create_interface(root_dir: Optional[str] = None, output_dir: Optional[str] =
         )
     
     return demo
-
-
-if __name__ == "__main__":
-    import sys
-    root_dir = sys.argv[1] if len(sys.argv) > 1 else None
-    output_dir = sys.argv[2] if len(sys.argv) > 2 else None
-    demo = create_interface(root_dir=root_dir, output_dir=output_dir)
-    demo.launch(
-        share=False,
-        server_name="127.0.0.1",
-        server_port=7860,
-        inbrowser=True
-    )
