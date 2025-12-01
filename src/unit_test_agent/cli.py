@@ -2,7 +2,7 @@
 
 import click
 from pathlib import Path
-from .gradio_file_selector import create_interface
+from .ui import create_interface
 
 
 @click.command()
