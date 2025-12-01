@@ -1,90 +1,149 @@
-import os
 import asyncio
+import json
 import gradio as gr
 from pathlib import Path
-from typing import Optional
 
 from .workflow import run_workflow_async
 
 
-def has_python_files(path: Path) -> bool:
-    """Check if a directory contains any .py files (recursively)."""
-    if path.is_file():
-        return path.suffix == '.py'
+class UnitTestUI:
+    """Gradio-based UI for selecting Python files and generating unit tests."""
     
-    try:
-        for item in path.iterdir():
-            if item.name.startswith('.') or item.name == '__pycache__':
-                continue
-            if item.is_file() and item.suffix == '.py':
-                return True
-            if item.is_dir() and has_python_files(item):
-                return True
-    except PermissionError:
-        pass
-    return False
-
-
-def build_tree_structure(root_path: str) -> dict | None:
-    """Build a nested dictionary representing the file tree structure.
-    Only includes .py files and folders containing .py files.
-    """
-    root = Path(root_path)
-    
-    def build_node(path: Path) -> dict | None:
-        # Skip hidden files/folders and __pycache__
-        if path.name.startswith('.') or path.name == '__pycache__':
-            return None
-            
-        # For files, only include .py files
-        if path.is_file():
-            if path.suffix == '.py':
-                return {
-                    "name": path.name,
-                    "path": str(path),
-                    "is_dir": False,
-                    "children": []
-                }
-            return None
+    def __init__(self, root_dir: str, output_dir: str):
+        """
+        Initialize the UI with project directories.
         
-        # For directories, only include if they contain .py files
-        if path.is_dir():
-            if not has_python_files(path):
+        Args:
+            root_dir: Python project root directory to display
+            output_dir: Output directory for generated tests
+        """
+        self.root_dir = root_dir
+        self.output_dir = output_dir
+    
+    def _has_python_files(self, path: Path) -> bool:
+        """Check if a directory contains any .py files (recursively)."""
+        if path.is_file():
+            return path.suffix == '.py'
+        
+        try:
+            for item in path.iterdir():
+                if item.name.startswith('.') or item.name == '__pycache__':
+                    continue
+                if item.is_file() and item.suffix == '.py':
+                    return True
+                if item.is_dir() and self._has_python_files(item):
+                    return True
+        except PermissionError:
+            pass
+        return False
+    
+    def _build_tree_structure(self, root_path: str) -> dict | None:
+        """Build a nested dictionary representing the file tree structure.
+        Only includes .py files and folders containing .py files.
+        """
+        root = Path(root_path)
+        
+        def build_node(path: Path) -> dict | None:
+            # Skip hidden files/folders and __pycache__
+            if path.name.startswith('.') or path.name == '__pycache__':
                 return None
                 
-            node = {
-                "name": path.name or str(path),
-                "path": str(path),
-                "is_dir": True,
-                "children": []
-            }
+            # For files, only include .py files
+            if path.is_file():
+                if path.suffix == '.py':
+                    return {
+                        "name": path.name,
+                        "path": str(path),
+                        "is_dir": False,
+                        "children": []
+                    }
+                return None
             
-            try:
-                children = sorted(path.iterdir(), key=lambda x: (not x.is_dir(), x.name.lower()))
-                for child in children:
-                    child_node = build_node(child)
-                    if child_node:
-                        node["children"].append(child_node)
-            except PermissionError:
-                pass
+            # For directories, only include if they contain .py files
+            if path.is_dir():
+                if not self._has_python_files(path):
+                    return None
+                    
+                node = {
+                    "name": path.name or str(path),
+                    "path": str(path),
+                    "is_dir": True,
+                    "children": []
+                }
+                
+                try:
+                    children = sorted(path.iterdir(), key=lambda x: (not x.is_dir(), x.name.lower()))
+                    for child in children:
+                        child_node = build_node(child)
+                        if child_node:
+                            node["children"].append(child_node)
+                except PermissionError:
+                    pass
+                
+                return node
             
-            return node
+            return None
         
-        return None
+        return build_node(root)
     
-    return build_node(root)
-
-
-def generate_tree_html(tree: dict | None, root_path: str) -> str:
-    """Generate HTML for the interactive tree structure."""
+    def _render_node(self, node: dict, unique_id: str, node_counter: list[int]) -> str:
+        """Render a single node in the tree structure as HTML."""
+        node_id = f"{unique_id}_node_{node_counter[0]}"
+        node_counter[0] += 1
+        
+        is_dir = node["is_dir"]
+        name = node["name"]
+        path = node["path"]
+        children = node.get("children", [])
+        
+        result = '<div class="tree-node">'
+        result += '<div class="node-row">'
+        
+        # Toggle icon for folders with children
+        if is_dir and children:
+            children_id = f"{node_id}_children"
+            result += f'''<span class="toggle-icon" onclick="(function(el){{ var c = document.getElementById('{children_id}'); if(c.classList.contains('hidden')){{ c.classList.remove('hidden'); el.textContent='▼'; }} else {{ c.classList.add('hidden'); el.textContent='▶'; }} }})(this)">▼</span>'''
+        else:
+            result += '<span class="no-toggle"></span>'
+        
+        # Checkbox - for folders, add onclick to select/deselect children
+        if is_dir and children:
+            children_id = f"{node_id}_children"
+            result += f'''<input type="checkbox" class="node-checkbox" data-path="{path}" onclick="(function(cb){{ var container = document.getElementById('{children_id}'); if(container){{ container.querySelectorAll('.node-checkbox').forEach(function(child){{ child.checked = cb.checked; }}); }} }})(this)">'''
+        else:
+            result += f'<input type="checkbox" class="node-checkbox" data-path="{path}">'
+        
+        # Icon and name
+        if is_dir:
+            result += '<span class="folder-icon">📁</span>'
+            result += f'<span class="folder-label">{name}</span>'
+        else:
+            result += '<span class="file-icon">🐍</span>'
+            result += f'<span class="file-label">{name}</span>'
+        
+        result += '</div>'
+        
+        # Children
+        if is_dir and children:
+            children_id = f"{node_id}_children"
+            result += f'<div id="{children_id}" class="children-container">'
+            for child in children:
+                result += self._render_node(child, unique_id, node_counter)
+            result += '</div>'
+        
+        result += '</div>'
+        return result
     
-    if tree is None:
-        return "<div style='padding: 20px; color: #ff6b6b;'>No Python files found in this directory.</div>"
-    
-    # Use a unique ID prefix to avoid conflicts
-    unique_id = "ft_" + str(abs(hash(root_path)))[:8]
-    
-    html = f"""
+    def _generate_tree_html(self, tree: dict | None, root_path: str) -> str:
+        """Generate HTML for the interactive tree structure."""
+        
+        if tree is None:
+            return "<div style='padding: 20px; color: #ff6b6b;'>No Python files found in this directory.</div>"
+        
+        # Use a unique ID prefix to avoid conflicts
+        unique_id = "ft_" + str(abs(hash(root_path)))[:8]
+        
+        html = f"""
     <style>
         #{unique_id}-wrapper * {{
             box-sizing: border-box;
@@ -283,211 +342,142 @@ def generate_tree_html(tree: dict | None, root_path: str) -> str:
                 <strong>📂 Root:</strong> {root_path}
             </div>
     """
-    
-    node_counter = [0]  # Use list to allow modification in nested function
-    
-    def render_node(node: dict) -> str:
-        node_id = f"{unique_id}_node_{node_counter[0]}"
-        node_counter[0] += 1
         
-        is_dir = node["is_dir"]
-        name = node["name"]
-        path = node["path"]
-        children = node.get("children", [])
+        node_counter = [0]  # Use list to allow modification in nested function
+        html += self._render_node(tree, unique_id, node_counter)
         
-        result = '<div class="tree-node">'
-        result += '<div class="node-row">'
-        
-        # Toggle icon for folders with children
-        if is_dir and children:
-            children_id = f"{node_id}_children"
-            result += f'''<span class="toggle-icon" onclick="(function(el){{ var c = document.getElementById('{children_id}'); if(c.classList.contains('hidden')){{ c.classList.remove('hidden'); el.textContent='▼'; }} else {{ c.classList.add('hidden'); el.textContent='▶'; }} }})(this)">▼</span>'''
-        else:
-            result += '<span class="no-toggle"></span>'
-        
-        # Checkbox - for folders, add onclick to select/deselect children
-        if is_dir and children:
-            children_id = f"{node_id}_children"
-            result += f'''<input type="checkbox" class="node-checkbox" data-path="{path}" onclick="(function(cb){{ var container = document.getElementById('{children_id}'); if(container){{ container.querySelectorAll('.node-checkbox').forEach(function(child){{ child.checked = cb.checked; }}); }} }})(this)">'''
-        else:
-            result += f'<input type="checkbox" class="node-checkbox" data-path="{path}">'
-        
-        # Icon and name
-        if is_dir:
-            result += '<span class="folder-icon">📁</span>'
-            result += f'<span class="folder-label">{name}</span>'
-        else:
-            result += '<span class="file-icon">🐍</span>'
-            result += f'<span class="file-label">{name}</span>'
-        
-        result += '</div>'
-        
-        # Children
-        if is_dir and children:
-            children_id = f"{node_id}_children"
-            result += f'<div id="{children_id}" class="children-container">'
-            for child in children:
-                result += render_node(child)
-            result += '</div>'
-        
-        result += '</div>'
-        return result
-    
-    html += render_node(tree)
-    
-    html += """
+        html += """
         <div class="selection-box" id="selection-info">
             ✨ Check files to include in unit test generation
         </div>
     </div>
     </div>
     """
-    
-    return html
-
-
-def process_selected_files(selected_json: str, root_dir: str, output_dir: str) -> str:
-    """
-    Process the selected files and return a formatted list.
-    
-    Args:
-        selected_json: JSON string of selected file paths
-        root_dir: Root directory of the project
-        output_dir: Output directory for generated tests
-    """
-    import json
-    
-    print(f"\n{'='*60}")
-    print(f"DEBUG: Received input: {selected_json}")
-    print(f"DEBUG: Root dir: {root_dir}")
-    print(f"DEBUG: Output dir: {output_dir}")
-    print(f"DEBUG: Type: {type(selected_json)}")
-    
-    try:
-        selected_paths = json.loads(selected_json) if selected_json else []
-    except json.JSONDecodeError as e:
-        print(f"ERROR: JSON decode failed: {e}")
-        selected_paths = []
-    
-    # Print for debugging
-    print("\n" + "=" * 60)
-    print("🤖 UNIT TEST AGENT - Selected Files and Folders:")
-    print("=" * 60)
-    
-    if not selected_paths:
-        print("❌ No files or folders selected!")
-        return "No files or folders selected."
-    
-    files = []
-    folders = []
-    
-    for path in selected_paths:
-        if Path(path).is_file():
-            files.append(path)
-            print(f"  📄 FILE: {path}")
-        else:
-            folders.append(path)
-            print(f"  📁 FOLDER: {path}")
-    
-    print("-" * 60)
-    print(f"Total: {len(files)} files, {len(folders)} folders")
-    print("=" * 60 + "\n")
-    
-    if files:
-        # Run workflow for all selected files
-        print(f'Running workflow for {len(files)} file(s)')
         
-        # Run async workflow
+        return html
+    
+    def process_selected_files(self, selected_files: str) -> str:
+        """
+        Process the selected files and return a formatted list.
+        
+        Args:
+            selected_files: JSON string of selected file paths
+        """
+        print(f"\n{'='*60}")
+        print(f"DEBUG: Received input: {selected_files}")
+        print(f"DEBUG: Root dir: {self.root_dir}")
+        print(f"DEBUG: Output dir: {self.output_dir}")
+        print(f"DEBUG: Type: {type(selected_files)}")
+        
         try:
-            results = asyncio.run(run_workflow_async(
-                file_paths=files,
-                root_path=root_dir,
-                output_dir=output_dir
-            ))
+            selected_paths = json.loads(selected_files) if selected_files else []
+        except json.JSONDecodeError as e:
+            print(f"ERROR: JSON decode failed: {e}")
+            selected_paths = []
+        
+        # Print for debugging
+        print("\n" + "=" * 60)
+        print("🤖 UNIT TEST AGENT - Selected Files and Folders:")
+        print("=" * 60)
+        
+        if not selected_paths:
+            print("❌ No files or folders selected!")
+            return "No files or folders selected."
+        
+        files = []
+        folders = []
+        
+        for path in selected_paths:
+            if Path(path).is_file():
+                files.append(path)
+                print(f"  📄 FILE: {path}")
+            else:
+                folders.append(path)
+                print(f"  📁 FOLDER: {path}")
+        
+        print("-" * 60)
+        print(f"Total: {len(files)} files, {len(folders)} folders")
+        print("=" * 60 + "\n")
+        
+        if files:
+            # Run workflow for all selected files
+            print(f'Running workflow for {len(files)} file(s)')
             
-            # Format results
-            result = f"✅ Generated unit tests for {len(files)} file(s):\n\n"
-            for file_path, file_result in results.items():
-                if file_result.get("status") == "success":
-                    import_path = file_result.get("import_path", "unknown")
-                    result += f"📄 {Path(file_path).name}\n"
-                    result += f"   Import path: {import_path}\n"
-                    result += f"   Status: ✅ Success\n\n"
-                else:
-                    error = file_result.get("error", "Unknown error")
-                    result += f"📄 {Path(file_path).name}\n"
-                    result += f"   Status: ❌ Error: {error}\n\n"
+            # Run async workflow
+            try:
+                results = asyncio.run(run_workflow_async(
+                    file_paths=files,
+                    root_path=self.root_dir,
+                    output_dir=self.output_dir
+                ))
+                
+                # Format results
+                result = f"✅ Generated unit tests for {len(files)} file(s):\n\n"
+                for file_path, file_result in results.items():
+                    if file_result.get("status") == "success":
+                        import_path = file_result.get("import_path", "unknown")
+                        result += f"📄 {Path(file_path).name}\n"
+                        result += f"   Import path: {import_path}\n"
+                        result += f"   Status: ✅ Success\n\n"
+                    else:
+                        error = file_result.get("error", "Unknown error")
+                        result += f"📄 {Path(file_path).name}\n"
+                        result += f"   Status: ❌ Error: {error}\n\n"
+                
+                return result
+            except Exception as e:
+                error_msg = f"❌ Error running workflow: {str(e)}"
+                print(error_msg)
+                return error_msg
+        
+        return "No files to process."
+    
+    def create_interface(self) -> gr.Blocks:
+        """
+        Create and return the Gradio interface.
+        
+        Returns:
+            Gradio Blocks interface
+        """
+        tree = self._build_tree_structure(self.root_dir)
+        tree_html = self._generate_tree_html(tree, self.root_dir)
+        
+        with gr.Blocks() as demo:
+            gr.HTML(value=tree_html)
             
-            return result
-        except Exception as e:
-            error_msg = f"❌ Error running workflow: {str(e)}"
-            print(error_msg)
-            return error_msg
-    
-    return "No files to process."
-
-
-def get_selected_paths():
-    """Dummy function to trigger JS execution."""
-    return "[]"
-
-
-def create_interface(root_dir: str, output_dir: str):
-    """
-    Create and return the Gradio interface.
-    
-    Args:
-        root_dir: Python project root directory to display
-        output_dir: Output directory for generated tests
-    """    
-    tree = build_tree_structure(root_dir)
-    tree_html = generate_tree_html(tree, root_dir)
-    
-    with gr.Blocks() as demo:
-        gr.HTML(value=tree_html)
+            # Dummy textbox to act as input (will be replaced by JS return value)
+            dummy_input = gr.Textbox(value="", visible=False)
+            
+            # Button to get selected files
+            submit_btn = gr.Button(
+                "🚀 Generate Unit Tests", 
+                variant="primary",
+                size="lg"
+            )
+            
+            # Output area to show selected files
+            output_box = gr.Textbox(
+                label="Selected Files",
+                lines=10,
+                interactive=False,
+                placeholder="Click 'Generate Unit Tests' to see selected files..."
+            )
+            
+            # Use dummy_input as input, JS will override its value
+            submit_btn.click(
+                fn=self.process_selected_files,
+                inputs=[dummy_input],
+                outputs=[output_box],
+                js="""
+                (dummy) => {
+                    const checkboxes = document.querySelectorAll('.node-checkbox:checked');
+                    const paths = Array.from(checkboxes).map(cb => cb.getAttribute('data-path'));
+                    const jsonString = JSON.stringify(paths);
+                    console.log('Selected paths:', paths);
+                    console.log('JSON string:', jsonString);
+                    return jsonString;
+                }
+                """
+            )
         
-        # Dummy textbox to act as input (will be replaced by JS return value)
-        dummy_input = gr.Textbox(value="", visible=False)
-        
-        # Hidden components to store root_dir and output_dir
-        root_dir_input = gr.Textbox(value=root_dir, visible=False)
-        output_dir_input = gr.Textbox(value=output_dir, visible=False)
-        
-        # Button to get selected files
-        submit_btn = gr.Button(
-            "🚀 Generate Unit Tests", 
-            variant="primary",
-            size="lg"
-        )
-        
-        # Output area to show selected files
-        output_box = gr.Textbox(
-            label="Selected Files",
-            lines=10,
-            interactive=False,
-            placeholder="Click 'Generate Unit Tests' to see selected files..."
-        )
-        
-        # Use dummy_input as input, JS will override its value
-        # Pass root_dir and output_dir as additional inputs
-        # JavaScript function must return array matching the number of inputs
-        submit_btn.click(
-            fn=process_selected_files,
-            inputs=[dummy_input, root_dir_input, output_dir_input],
-            outputs=[output_box],
-            js="""
-            (dummy, rootDir, outputDir) => {
-                const checkboxes = document.querySelectorAll('.node-checkbox:checked');
-                const paths = Array.from(checkboxes).map(cb => cb.getAttribute('data-path'));
-                const jsonString = JSON.stringify(paths);
-                console.log('Selected paths:', paths);
-                console.log('JSON string:', jsonString);
-                console.log('Root dir:', rootDir);
-                console.log('Output dir:', outputDir);
-                // Return array matching the three inputs: [selected_files_json, root_dir, output_dir]
-                return [jsonString, rootDir, outputDir];
-            }
-            """
-        )
-    
-    return demo
+        return demo

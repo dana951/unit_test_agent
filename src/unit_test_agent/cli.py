@@ -2,7 +2,7 @@
 
 import click
 from pathlib import Path
-from .ui import create_interface
+from .ui import UnitTestUI
 
 
 @click.command()
@@ -34,7 +34,8 @@ def cli(project_root: str, tests_dir: str) -> None:
     click.echo(f"   Opening browser at http://127.0.0.1:7860")
     
     # Launch Gradio interface
-    demo = create_interface(root_dir=root_dir, output_dir=output_dir)
+    ui = UnitTestUI(root_dir=root_dir, output_dir=output_dir)
+    demo = ui.create_interface()
     demo.launch(
         share=False,
         server_name="127.0.0.1",
