@@ -3,7 +3,7 @@ import json
 import gradio as gr
 from pathlib import Path
 
-from .workflow import run_workflow_async
+from .workflow import run_workflow
 from .logger import get_logger
 
 
@@ -400,7 +400,7 @@ class UnitTestUI:
             
             # Run async workflow
             try:
-                results = asyncio.run(run_workflow_async(
+                results = asyncio.run(run_workflow(
                     file_paths=files,
                     root_path=self.root_dir,
                     output_dir=self.output_dir
