@@ -1,60 +1,58 @@
-from pathlib import Path
-from typing import Optional
-from .unit_test_agent import generate_unit_tests
-from .import_resolver_agent import determine_import_paths
+"""Workflow orchestration for unit test generation."""
+
+from typing import List
+from .agents.unit_test_manager import UnitTestManager
 from .logger import get_logger
 
 logger = get_logger(__name__)
 
-async def run_workflow(file_paths: list[str], root_path: str, output_dir: str) -> dict:
-    """
-    Run the complete workflow: determine import paths, then generate unit tests.
-    
-    Args:
-        file_paths: List of file paths to generate tests for
-        root_path: Root directory of the project
-        output_dir: Directory where test files will be created
-        
-    Returns:
-        Dictionary with results for each file
-    """
-    
-    # Step 1: Determine import paths using LLM
-    logger.info("Step 1: Determining import paths...")
-    
-    file_imports = await determine_import_paths(
-        file_paths=file_paths,
-        root_path=root_path,
-        output_dir=output_dir
-    )
-    
-    # Create a mapping for quick lookup
-    import_map = {fi.file_path: fi.import_path for fi in file_imports}
-    
-    # Step 2: Generate unit tests for each file
-    logger.info("Step 2: Generating unit tests...")
-    
-    results = {}
-    for file_path in file_paths:
-        import_path = import_map.get(file_path)
-        if not import_path:
-            logger.warning(f"No import path found for {file_path}, skipping...")
-            results[file_path] = {"status": "error", "error": "No import path determined"}
-            continue
-        
-        try:
-            test_code = await generate_unit_tests(file_path, import_path=import_path)
-            results[file_path] = {
-                "status": "success",
-                "import_path": import_path,
-                "test_code": test_code
-            }
-        except Exception as e:
-            logger.error(f"Error generating tests for {file_path}: {e}", exc_info=True)
-            results[file_path] = {
-                "status": "error",
-                "error": str(e)
-            }
-    
-    return results
 
+class Workflow:
+    """Orchestrates the unit test generation workflow using a manager agent."""
+    
+    def __init__(self):
+        """Initialize the workflow with the unit test manager."""
+        logger.info("Initializing Workflow...")
+        self.manager = UnitTestManager()
+        logger.info("Workflow initialization complete")
+    
+    async def run_workflow(
+        self,
+        file_paths: List[str],
+        root_path: str,
+        output_dir: str
+    ) -> dict:
+        """
+        Run the complete workflow to generate unit tests.
+        
+        Args:
+            file_paths: List of file paths to generate tests for
+            root_path: Root directory of the project
+            output_dir: Directory where test files will be created
+        
+        Returns:
+            Dictionary with results for each file
+        """
+        logger.info(f"Starting workflow for {len(file_paths)} file(s)")
+        
+        # Build user prompt with all necessary information
+        user_prompt = f"""Generate unit tests for the following Python files.
+
+**Project Root:** {root_path}
+**Output Directory (where test files will be created):** {output_dir}
+
+**Files to generate tests for:**
+{chr(10).join(f"- {path}" for path in file_paths)}
+
+Please:
+1. Build the project structure to understand the codebase
+2. Determine the correct import paths for each file
+3. Generate comprehensive unit tests for each file
+
+Work through all files systematically and ensure all tests are generated."""
+        
+        # Execute manager agent
+        result = await self.manager.run(user_prompt, "UNIT_TEST_WORKFLOW")
+        
+        logger.info("Workflow completed")
+        return result

@@ -2,8 +2,9 @@ import asyncio
 import json
 import gradio as gr
 from pathlib import Path
+from typing import List
 
-from .workflow import run_workflow
+from .workflow import Workflow
 from .logger import get_logger
 
 
@@ -21,6 +22,7 @@ class UnitTestUI:
         self.root_dir = root_dir
         self.output_dir = output_dir
         self.logger = get_logger(__name__)
+        self.workflow = Workflow()
     
     def _has_python_files(self, path: Path) -> bool:
         """Check if a directory contains any .py files (recursively)."""
@@ -358,12 +360,15 @@ class UnitTestUI:
         
         return html
     
-    def process_selected_files(self, selected_files: str) -> str:
+    def _process_selected_files(self, selected_files: str) -> List[str]:
         """
-        Process the selected files and return a formatted list.
+        Parse and validate selected files from JSON input.
         
         Args:
             selected_files: JSON string of selected file paths
+
+        Returns:
+            List of file paths to process
         """
         self.logger.debug(f"Received input: {selected_files}")
         self.logger.debug(f"Root dir: {self.root_dir}")
@@ -379,7 +384,7 @@ class UnitTestUI:
         
         if not selected_paths:
             self.logger.warning("No files or folders selected!")
-            return "No files or folders selected."
+            return []
         
         files = []
         folders = []
@@ -394,38 +399,66 @@ class UnitTestUI:
         
         self.logger.info(f"Total: {len(files)} files, {len(folders)} folders")
         
-        if files:
-            # Run workflow for all selected files
-            self.logger.info(f'Running workflow for {len(files)} file(s)')
-            
-            # Run async workflow
-            try:
-                results = asyncio.run(run_workflow(
-                    file_paths=files,
-                    root_path=self.root_dir,
-                    output_dir=self.output_dir
-                ))
-                
-                # Format results
-                result = f"✅ Generated unit tests for {len(files)} file(s):\n\n"
-                for file_path, file_result in results.items():
-                    if file_result.get("status") == "success":
-                        import_path = file_result.get("import_path", "unknown")
-                        result += f"📄 {Path(file_path).name}\n"
-                        result += f"   Import path: {import_path}\n"
-                        result += f"   Status: ✅ Success\n\n"
-                    else:
-                        error = file_result.get("error", "Unknown error")
-                        result += f"📄 {Path(file_path).name}\n"
-                        result += f"   Status: ❌ Error: {error}\n\n"
-                
-                return result
-            except Exception as e:
-                error_msg = f"❌ Error running workflow: {str(e)}"
-                self.logger.error(error_msg, exc_info=True)
-                return error_msg
+        return files
+    
+    def _workflow_report(self, files: List[str], results: dict) -> str:
+        """
+        Format workflow results into a readable report.
         
-        return "No files to process."
+        Args:
+            files: List of file paths that were processed
+            results: Dictionary mapping file paths to their results
+        
+        Returns:
+            Formatted result string
+        """
+        result = f"✅ Generated unit tests for {len(files)} file(s):\n\n"
+        for file_path, file_result in results.items():
+            if file_result.get("status") == "success":
+                import_path = file_result.get("import_path", "unknown")
+                result += f"📄 {Path(file_path).name}\n"
+                result += f"   Import path: {import_path}\n"
+                result += f"   Status: ✅ Success\n\n"
+            else:
+                error = file_result.get("error", "Unknown error")
+                result += f"📄 {Path(file_path).name}\n"
+                result += f"   Status: ❌ Error: {error}\n\n"
+        
+        return result
+    
+    def workflow_start(self, selected_files: str) -> str:
+        """
+        Start the workflow for selected files.
+        
+        Args:
+            selected_files: JSON string of selected file paths
+        
+        Returns:
+            Formatted result string
+        """
+        # Parse and get files list
+        files = self._process_selected_files(selected_files)
+        
+        if not files:
+            return "No files to process."
+        
+        # Run workflow for all selected files
+        self.logger.info(f'Running workflow for {len(files)} file(s)')
+        
+        # Run async workflow
+        try:
+            results = asyncio.run(self.workflow.run_workflow(
+                file_paths=files,
+                root_path=self.root_dir,
+                output_dir=self.output_dir
+            ))
+            
+            # Format and return results
+            return self._workflow_report(files, results)
+        except Exception as e:
+            error_msg = f"❌ Error running workflow: {str(e)}"
+            self.logger.error(error_msg, exc_info=True)
+            return error_msg
     
     def create_interface(self) -> gr.Blocks:
         """
@@ -460,7 +493,7 @@ class UnitTestUI:
             
             # Use dummy_input as input, JS will override its value
             submit_btn.click(
-                fn=self.process_selected_files,
+                fn=self.workflow_start,
                 inputs=[dummy_input],
                 outputs=[output_box],
                 js="""
