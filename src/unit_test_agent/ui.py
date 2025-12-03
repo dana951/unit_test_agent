@@ -81,8 +81,9 @@ class UnitTestUI:
                         child_node = build_node(child)
                         if child_node:
                             node["children"].append(child_node)
-                except PermissionError:
-                    pass
+                except PermissionError as e:
+                    logger.error(f"Permission error while building project structure for {path}: {e}")
+                    
                 
                 return node
             

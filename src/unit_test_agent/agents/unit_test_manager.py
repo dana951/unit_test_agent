@@ -8,7 +8,7 @@ from .prompts import (
     UNIT_TEST_AGENT_SYSTEM_PROMPT
 )
 from .models import FileImportList
-from .tools import build_project_structure_text, read_file_content
+from .tools import read_file_content, build_project_structure_tree
 from ..logger import get_logger
 
 
@@ -31,13 +31,13 @@ class UnitTestManager:
                 tool_name="Unit_Test_Generator", \
                 tool_description="Generates unit tests for a given Python file")
         
-        # 2. Create import path agent with build_project_structure_text as its tool
+        # 2. Create import path agent with build_project_structure_tree as its tool
         import_path_agent = Agent(
             name="Import Path Resolver",
             instructions=IMPORT_PATH_AGENT_SYSTEM_PROMPT,
             model="gpt-4o-mini",
             output_type=FileImportList,
-            tools=[build_project_structure_text]
+            tools=[build_project_structure_tree]
         )
         import_path_tool = \
             import_path_agent.as_tool(\

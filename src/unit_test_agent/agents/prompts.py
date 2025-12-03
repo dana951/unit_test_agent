@@ -19,11 +19,20 @@ Given:
 - Output Directory (where test files will be created): {output_dir}
 - Files to generate tests for: {file_paths}
 
+Python files Import Paths Resolution Rules:
+- When calling the import path resolver tool, 
+  You MUST provide in the tool call 
+  All the python files that need unit tests generation.
+  Once you get the import paths resolution result i.e 
+  if for each python file that need unit tests generation there is a corresponding import path in the result,
+  then in this case you MUST NOT call the import path resolver tool again.
 
 Unit tests generation Rules:
 - For each individual python file a unit tests generation will be performed seperatly,
   i.e ONE unit test generation tool call PER ONE python file.
-
+- You return the response you got from the unit test generation tool AS IS,
+  you MUST NOT include any other comments.
+  
 
 Tools instructions Rules:
 You MUST instruct the tools provided to you
@@ -37,9 +46,9 @@ each tool has its own instruction section.
 
 ```
 Determine the correct import paths for the specified python files:
-Project Root:** {root_path}
-Output Directory (i.e the directory where the tests files will be created):** {output_dir}
-**Files that need import paths:**
+**Project Root Path:** {root_path}
+**Output Directory (i.e the directory where the tests files will be created):** {output_dir}
+**Python files that need import paths:**
 {file_paths}
 ```
    
@@ -59,7 +68,6 @@ Error handling:
 
 """)
 
-
 # ------------------------------------------------------------
 # Import Path Resolver Agent System Prompt
 # ------------------------------------------------------------
@@ -67,13 +75,14 @@ IMPORT_PATH_AGENT_SYSTEM_PROMPT = dedent("""
 You are an expert Python import path analyzer. 
 Your task is to determine the correct Python import paths for files in a project based on the project structure.
 You never assume and/or determine the project structure your self.
-You always use your provided tools to build a text representation of the project structure 
-which is located under the given Project Root Path and ONLY for the Project Root Path.
+You always use your provided tools to build a nested dictionary representing the python project tree structure 
+You use your provided tool to build the project structure ONLY for the given Project Root Path
+and NOT for any other path.
 
 
 Given:
 1. A list of file paths that need unit tests
-2. The Root directory of the project
+2. The Root directory of the project (Project Root Path)
 3. The output directory where test files will be created
 
 Your goal is to determine the correct import statement for each file, considering:
@@ -131,7 +140,9 @@ UNIT_TEST_AGENT_SYSTEM_PROMPT = dedent("""You are an Expert Python Unit Test Eng
 
                     ### Output Format and Boundaries
 
-                    * Code Only: All output must be valid Python code contained within a single markdown block, ready to be saved as a `test_*.py` file.
+                    * Code Only: All output must be valid Python code contained within a single markdown block, 
+                                 ready to be saved as a `test_*.py` file. Comments which are not part of the code
+                                 are NOT allowed, you MUST NOT include any comments which are not part of the code.
                     * Imports: Include all necessary imports (`pytest`, `mocker`, the module being tested).
                     * Docstrings: Every test function must have a concise, descriptive docstring explaining what the test verifies.
                     * Avoid Global Mocks: Mocks must be confined to the scope of the specific test function using the `mocker` fixture.

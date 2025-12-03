@@ -24,75 +24,76 @@ def read_file_content(file_path: str) -> str:
         ```
         """)
 
-@function_tool
-def build_project_structure_text(root_path: str) -> str:
-    """
-    Build a text representation of the project structure showing all .py files and directories.
-    
-    Args:
-        root_path: Root directory of the project
-        
-    Returns:
-        Text representation of the project structure
-    """
-    root = Path(root_path).resolve()
-    lines = []
-    
-    logger.info(f"Building project structure text for {root_path}")
-
-    def add_node(path: Path, prefix: str = "", is_last: bool = True):
-        """Recursively add nodes to the structure."""
-        # Skip hidden and cache directories
-        if path.name.startswith('.') or path.name in ['__pycache__', 'venv', 'dist', 'build']:
-            logger.info(f"Skipping hidden or cache directory: {path.name}")
-            return
-        
-        # Add current node
+def has_python_files(path: Path) -> bool:
+        """Check if a directory contains any .py files (recursively)."""
         if path.is_file():
-            if path.suffix == '.py':
-                marker = "└── " if is_last else "├── "
-                rel_path = path.relative_to(root)
-                lines.append(f"{prefix}{marker}{path.name} ({rel_path})")
-        else:
-            marker = "└── " if is_last else "├── "
-            rel_path = path.relative_to(root) if path != root else "."
-            lines.append(f"{prefix}{marker}{path.name}/ ({rel_path})")
-            
-            # Add children
-            try:
-                children = sorted(
-                    [p for p in path.iterdir() 
-                     if not p.name.startswith('.') and p.name not in ['__pycache__', '.git', '.venv', 'venv']],
-                    key=lambda x: (not x.is_dir(), x.name.lower())
-                )
-                
-                for i, child in enumerate(children):
-                    is_last_child = (i == len(children) - 1)
-                    extension = "    " if is_last else "│   "
-                    add_node(child, prefix + extension, is_last_child)
-            except PermissionError:
-                pass
-    
-    # Start with root
-    lines.append(f"Project Root: {root}")
-    lines.append("")
-    lines.append("Structure:")
-    
-    # Add all .py files and directories
-    try:
-        children = sorted(
-            [p for p in root.iterdir() 
-             if not p.name.startswith('.') and p.name not in ['__pycache__', '.git', '.venv', 'venv']],
-            key=lambda x: (not x.is_dir(), x.name.lower())
-        )
+            return path.suffix == '.py'
         
-        for i, child in enumerate(children):
-            is_last = (i == len(children) - 1)
-            add_node(child, "", is_last)
-    except PermissionError as e:
-        return f"Permission error while building project structure text for {root_path}: {e}"
-    
-    logger.info(f"Project structure text built successfully for {root_path}")
-    logger.info(f"Project structure : {'\n'.join(lines)}")
-    return "\n".join(lines)
+        try:
+            for item in path.iterdir():
+                if item.name.startswith('.') or item.name == '__pycache__':
+                    continue
+                if item.is_file() and item.suffix == '.py':
+                    return True
+                if item.is_dir() and has_python_files(item):
+                    return True
+        except PermissionError:
+            pass
+        return False
 
+
+@function_tool
+def build_project_structure_tree(root_path: str) -> dict | None:
+        """Build a nested dictionary representing the python project tree structure
+
+        Args:
+            root_path: Root directory of the python project (python Project Root Path)
+
+        Returns:
+            Nested dictionary representing the python project tree structure
+        """
+        root = Path(root_path)
+        
+        def build_node(path: Path) -> dict | None:
+            # Skip hidden files/folders and __pycache__
+            if path.name.startswith('.') or path.name == '__pycache__':
+                return None
+                
+            # For files, only include .py files
+            if path.is_file():
+                if path.suffix == '.py':
+                    return {
+                        "name": path.name,
+                        "path": str(path),
+                        "is_dir": False,
+                        "children": []
+                    }
+                return None
+            
+            # For directories, only include if they contain .py files
+            if path.is_dir():
+                if not has_python_files(path):
+                    return None
+                    
+                node = {
+                    "name": path.name or str(path),
+                    "path": str(path),
+                    "is_dir": True,
+                    "children": []
+                }
+                
+                try:
+                    children = sorted(path.iterdir(), key=lambda x: (not x.is_dir(), x.name.lower()))
+                    for child in children:
+                        child_node = build_node(child)
+                        if child_node:
+                            node["children"].append(child_node)
+                except PermissionError as e:
+                    logger.error(f"Permission error while building project structure for {path}: {e}")
+                    
+                
+                return node
+            
+            return None
+        
+        return build_node(root)
