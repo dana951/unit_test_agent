@@ -1,7 +1,6 @@
 """Utility functions for AI agents."""
 
 from agents import function_tool
-from pathlib import Path
 from textwrap import dedent
 
 from ..utils import build_project_tree
