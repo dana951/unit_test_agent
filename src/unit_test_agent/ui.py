@@ -5,6 +5,7 @@ from pathlib import Path
 from typing import List
 
 from .workflow import Workflow
+from .utils import build_project_tree
 from .logger import get_logger
 
 
@@ -23,73 +24,6 @@ class UnitTestUI:
         self.output_dir = output_dir
         self.logger = get_logger(__name__)
         self.workflow = Workflow()
-    
-    def _has_python_files(self, path: Path) -> bool:
-        """Check if a directory contains any .py files (recursively)."""
-        if path.is_file():
-            return path.suffix == '.py'
-        
-        try:
-            for item in path.iterdir():
-                if item.name.startswith('.') or item.name == '__pycache__':
-                    continue
-                if item.is_file() and item.suffix == '.py':
-                    return True
-                if item.is_dir() and self._has_python_files(item):
-                    return True
-        except PermissionError:
-            pass
-        return False
-    
-    def _build_tree_structure(self, root_path: str) -> dict | None:
-        """Build a nested dictionary representing the file tree structure.
-        Only includes .py files and folders containing .py files.
-        """
-        root = Path(root_path)
-        
-        def build_node(path: Path) -> dict | None:
-            # Skip hidden files/folders and __pycache__
-            if path.name.startswith('.') or path.name == '__pycache__':
-                return None
-                
-            # For files, only include .py files
-            if path.is_file():
-                if path.suffix == '.py':
-                    return {
-                        "name": path.name,
-                        "path": str(path),
-                        "is_dir": False,
-                        "children": []
-                    }
-                return None
-            
-            # For directories, only include if they contain .py files
-            if path.is_dir():
-                if not self._has_python_files(path):
-                    return None
-                    
-                node = {
-                    "name": path.name or str(path),
-                    "path": str(path),
-                    "is_dir": True,
-                    "children": []
-                }
-                
-                try:
-                    children = sorted(path.iterdir(), key=lambda x: (not x.is_dir(), x.name.lower()))
-                    for child in children:
-                        child_node = build_node(child)
-                        if child_node:
-                            node["children"].append(child_node)
-                except PermissionError as e:
-                    logger.error(f"Permission error while building project structure for {path}: {e}")
-                    
-                
-                return node
-            
-            return None
-        
-        return build_node(root)
     
     def _render_node(self, node: dict, unique_id: str, node_counter: list[int]) -> str:
         """Render a single node in the tree structure as HTML."""
@@ -471,7 +405,8 @@ class UnitTestUI:
         Returns:
             Gradio Blocks interface
         """
-        tree = self._build_tree_structure(self.root_dir)
+        tree = build_project_tree(self.root_dir)
+        # tree = self._build_tree_structure(self.root_dir)
         tree_html = self._generate_tree_html(tree, self.root_dir)
         
         with gr.Blocks() as demo:
