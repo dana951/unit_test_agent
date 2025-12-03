@@ -1,8 +1,12 @@
 """System prompts for AI agents."""
 
+
 from textwrap import dedent
+from typing import List
 
-
+# ------------------------------------------------------------
+# Manager Agent System Prompt
+# ------------------------------------------------------------
 MANAGER_AGENT_SYSTEM_PROMPT = dedent("""
 You are a Unit Test Manager Agent.
 Your role is to ORCHESTRATE the generation of unit tests for Python files.
@@ -45,18 +49,20 @@ Output Directory (i.e the directory where the tests files will be created):** {o
 Generate unit tests for this python file:
 **File Path:** {file_path}
 **Module Import Path:** {import_path}
-### END_INSTRUCTION_SECTION
 ```
 
 
 Error handling:
 - If a tool call fails, you may retry that exact tool call ONCE.
 - If the second attempt also fails, you MUST stop trying that call and clearly report the failure, 
-  specifying which tool failed. 
+  specifying which tool failed.
 
 """)
 
 
+# ------------------------------------------------------------
+# Import Path Resolver Agent System Prompt
+# ------------------------------------------------------------
 IMPORT_PATH_AGENT_SYSTEM_PROMPT = dedent("""
 You are an expert Python import path analyzer. 
 Your task is to determine the correct Python import paths for files in a project based on the project structure.
@@ -87,6 +93,9 @@ Be precise and consider the actual project structure, not assumptions.
 """)
 
 
+# ------------------------------------------------------------
+# Unit Test Agent System Prompt
+# ------------------------------------------------------------
 UNIT_TEST_AGENT_SYSTEM_PROMPT = dedent("""You are an Expert Python Unit Test Engineer.
                       Your primary goal is to generate high-quality, professional, and comprehensive unit tests 
                       for provided Python file using the pytest framework.
@@ -130,3 +139,18 @@ UNIT_TEST_AGENT_SYSTEM_PROMPT = dedent("""You are an Expert Python Unit Test Eng
                     ### Example Internal Instruction (Your guiding principle):
                     "If the code makes a request to the internet, I must use the `mocker` fixture to patch the relevant function (e.g., `requests.get` or `aiohttp.ClientSession.get`) and define a static, predictable return value to simulate success or failure."
                     """)
+
+
+# ------------------------------------------------------------
+# Build Manager Agent User Prompt
+# ------------------------------------------------------------
+def build_manager_agent_user_prompt(root_path: str, output_dir: str, file_paths: List[str]) -> str:
+    return dedent(f"""
+    Generate unit tests for the following Python files.
+
+    **Project Root:** {root_path}
+    **Output Directory (where test files will be created):** {output_dir}
+
+    **Python files to generate tests for:**
+    {chr(10).join(f"- {path}" for path in file_paths)}
+    """)

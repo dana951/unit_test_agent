@@ -1,8 +1,11 @@
 """Workflow orchestration for unit test generation."""
 
 from typing import List
+
 from .agents.unit_test_manager import UnitTestManager
 from .logger import get_logger
+from .agents.prompts import build_manager_agent_user_prompt
+
 
 logger = get_logger(__name__)
 
@@ -36,18 +39,10 @@ class Workflow:
         logger.info(f"Starting workflow for {len(file_paths)} file(s)")
         
         # Build user prompt with all necessary information
-        user_prompt = f"""Generate unit tests for the following Python files.
-
-**Project Root:** {root_path}
-**Output Directory (where test files will be created):** {output_dir}
-
-**Python files to generate tests for:**
-{chr(10).join(f"- {path}" for path in file_paths)}
-
-Work through all files systematically and ensure all tests are generated."""
+        manager_user_prompt = build_manager_agent_user_prompt(root_path, output_dir, file_paths)
         
         # Execute manager agent
-        result = await self.manager.run(user_prompt, "UNIT_TEST_WORKFLOW")
+        result = await self.manager.run(manager_user_prompt, "UNIT_TEST_WORKFLOW")
         
         logger.info("Workflow completed")
         return result
