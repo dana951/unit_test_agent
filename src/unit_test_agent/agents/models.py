@@ -6,7 +6,7 @@ from pydantic import BaseModel, Field
 
 class FileImport(BaseModel):
     """Represents a file and its correct import path."""
-    file_path: str = Field(description="The absolute or relative path to the Python file")
+    file_path: str = Field(description="The absolute path to the Python file")
     import_path: str = Field(description="The Python import path to use in test files")
 
 

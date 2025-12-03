@@ -8,7 +8,7 @@ from .prompts import (
     UNIT_TEST_AGENT_SYSTEM_PROMPT
 )
 from .models import FileImportList
-from .tools import build_project_structure_text
+from .tools import build_project_structure_text, read_file_content
 from ..logger import get_logger
 
 
@@ -23,9 +23,13 @@ class UnitTestManager:
         unit_test_agent = Agent(
             name="Unit Test Generator",
             instructions=UNIT_TEST_AGENT_SYSTEM_PROMPT,
-            model="gpt-4o-mini"
+            model="gpt-4o-mini",
+            tools=[read_file_content]
         )
-        unit_test_tool = unit_test_agent.as_tool()
+        unit_test_tool = \
+            unit_test_agent.as_tool(
+                tool_name="Unit_Test_Generator", \
+                tool_description="Generates unit tests for a given Python file")
         
         # 2. Create import path agent with build_project_structure_text as its tool
         import_path_agent = Agent(
@@ -35,7 +39,10 @@ class UnitTestManager:
             output_type=FileImportList,
             tools=[build_project_structure_text]
         )
-        import_path_tool = import_path_agent.as_tool()
+        import_path_tool = \
+            import_path_agent.as_tool(\
+                tool_name="Import_Path_Resolver", \
+                tool_description="Determine and resolve the correct import paths for a given Python file")
         
         # 3. Create manager agent with agent tools
         self._manager_agent = Agent(
@@ -61,7 +68,7 @@ class UnitTestManager:
         
         with trace(trace_name, trace_id=trace_id):
             self.logger.debug(f'[Unit Test Manager] Starting Runner.run with trace_name={trace_name}')
-            result = await Runner.run(self._manager_agent, prompt)
+            result = await Runner.run(self._manager_agent, prompt, max_turns=3)
             self.logger.debug(f'[Unit Test Manager] Completed Runner.run')
             return result.final_output
 

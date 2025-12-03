@@ -12,9 +12,9 @@ class Workflow:
     
     def __init__(self):
         """Initialize the workflow with the unit test manager."""
-        logger.info("Initializing Workflow...")
+        logger.debug("Initializing Workflow...")
         self.manager = UnitTestManager()
-        logger.info("Workflow initialization complete")
+        logger.debug("Workflow initialization complete")
     
     async def run_workflow(
         self,
@@ -41,13 +41,8 @@ class Workflow:
 **Project Root:** {root_path}
 **Output Directory (where test files will be created):** {output_dir}
 
-**Files to generate tests for:**
+**Python files to generate tests for:**
 {chr(10).join(f"- {path}" for path in file_paths)}
-
-Please:
-1. Build the project structure to understand the codebase
-2. Determine the correct import paths for each file
-3. Generate comprehensive unit tests for each file
 
 Work through all files systematically and ensure all tests are generated."""
         

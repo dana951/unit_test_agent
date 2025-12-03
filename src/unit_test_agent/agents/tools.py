@@ -2,9 +2,28 @@
 
 from agents import function_tool
 from pathlib import Path
+from textwrap import dedent
 
+from ..logger import get_logger
 
-# Dana note - in the User promot we will need to tell the agent what root_path is
+logger = get_logger(__name__)
+
+@function_tool
+def read_file_content(file_path: str) -> str:
+    """
+    Read the content of a file.
+    
+    Args:
+        file_path: Path to the file
+    """
+    with open(file_path, 'rt') as file:
+        file_content = file.read()
+        return dedent(f"""
+        ```python
+        {file_content}
+        ```
+        """)
+
 @function_tool
 def build_project_structure_text(root_path: str) -> str:
     """
@@ -19,10 +38,13 @@ def build_project_structure_text(root_path: str) -> str:
     root = Path(root_path).resolve()
     lines = []
     
+    logger.info(f"Building project structure text for {root_path}")
+
     def add_node(path: Path, prefix: str = "", is_last: bool = True):
         """Recursively add nodes to the structure."""
         # Skip hidden and cache directories
-        if path.name.startswith('.') or path.name in ['__pycache__', '.git', '.venv', 'venv']:
+        if path.name.startswith('.') or path.name in ['__pycache__', 'venv', 'dist', 'build']:
+            logger.info(f"Skipping hidden or cache directory: {path.name}")
             return
         
         # Add current node
@@ -67,8 +89,10 @@ def build_project_structure_text(root_path: str) -> str:
         for i, child in enumerate(children):
             is_last = (i == len(children) - 1)
             add_node(child, "", is_last)
-    except PermissionError:
-        pass
+    except PermissionError as e:
+        return f"Permission error while building project structure text for {root_path}: {e}"
     
+    logger.info(f"Project structure text built successfully for {root_path}")
+    logger.info(f"Project structure : {'\n'.join(lines)}")
     return "\n".join(lines)
 

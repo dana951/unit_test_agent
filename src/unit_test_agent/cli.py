@@ -3,9 +3,12 @@
 import logging
 import click
 from pathlib import Path
+from dotenv import load_dotenv
 from .ui import UnitTestUI
 from .logger import Logger, get_logger
 
+
+load_dotenv(override=True)
 
 @click.command()
 @click.option(

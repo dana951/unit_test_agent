@@ -398,6 +398,8 @@ class UnitTestUI:
                 self.logger.info(f"  📁 FOLDER: {path}")
         
         self.logger.info(f"Total: {len(files)} files, {len(folders)} folders")
+        self.logger.debug(f"files: {files}")
+        self.logger.debug(f"folders: {folders}")
         
         return files
     
@@ -412,19 +414,20 @@ class UnitTestUI:
         Returns:
             Formatted result string
         """
-        result = f"✅ Generated unit tests for {len(files)} file(s):\n\n"
-        for file_path, file_result in results.items():
-            if file_result.get("status") == "success":
-                import_path = file_result.get("import_path", "unknown")
-                result += f"📄 {Path(file_path).name}\n"
-                result += f"   Import path: {import_path}\n"
-                result += f"   Status: ✅ Success\n\n"
-            else:
-                error = file_result.get("error", "Unknown error")
-                result += f"📄 {Path(file_path).name}\n"
-                result += f"   Status: ❌ Error: {error}\n\n"
+        # result = f"✅ Generated unit tests for {len(files)} file(s):\n\n"
+        # for file_path, file_result in results.items():
+        #     if file_result.get("status") == "success":
+        #         import_path = file_result.get("import_path", "unknown")
+        #         result += f"📄 {Path(file_path).name}\n"
+        #         result += f"   Import path: {import_path}\n"
+        #         result += f"   Status: ✅ Success\n\n"
+        #     else:
+        #         error = file_result.get("error", "Unknown error")
+        #         result += f"📄 {Path(file_path).name}\n"
+        #         result += f"   Status: ❌ Error: {error}\n\n"
         
-        return result
+        # return result
+        return "Dana --> ToDo: Implement the workflow report"
     
     def workflow_start(self, selected_files: str) -> str:
         """
