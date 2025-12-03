@@ -153,4 +153,6 @@ def build_manager_agent_user_prompt(root_path: str, output_dir: str, file_paths:
 
     **Python files to generate tests for:**
     {chr(10).join(f"- {path}" for path in file_paths)}
+
+    Work through all files systematically and ensure all tests are generated.
     """)
