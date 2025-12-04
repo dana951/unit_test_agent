@@ -5,10 +5,17 @@ from typing import Any
 from .prompts import (
     MANAGER_AGENT_SYSTEM_PROMPT,
     IMPORT_PATH_AGENT_SYSTEM_PROMPT,
-    UNIT_TEST_AGENT_SYSTEM_PROMPT
+    UNIT_TEST_AGENT_SYSTEM_PROMPT,
+    FILE_SYSTEM_AGENT_SYSTEM_PROMPT
 )
-from .models import FileImportList
-from .tools import read_file_content, build_project_structure_tree
+from .models import FileImportList, UnitTestResult, FileSystemResult
+from .tools import (build_project_structure_tree, 
+                    is_directory_exists,
+                    create_directory,
+                    is_file_in_directory,
+                    read_file_content,
+                    write_file_content,
+                    get_test_file_name)
 from ..logger import get_logger
 
 
@@ -24,14 +31,15 @@ class UnitTestManager:
             name="Unit Test Generator",
             instructions=UNIT_TEST_AGENT_SYSTEM_PROMPT,
             model="gpt-4o-mini",
-            tools=[read_file_content]
+            tools=[read_file_content, get_test_file_name],
+            output_type=UnitTestResult
         )
         unit_test_tool = \
             unit_test_agent.as_tool(
                 tool_name="Unit_Test_Generator", \
                 tool_description="Generates unit tests for a given Python file")
         
-        # 2. Create import path agent with build_project_structure_tree as its tool
+        # 2. Create import path agent and convert to tool
         import_path_agent = Agent(
             name="Import Path Resolver",
             instructions=IMPORT_PATH_AGENT_SYSTEM_PROMPT,
@@ -44,12 +52,30 @@ class UnitTestManager:
                 tool_name="Import_Path_Resolver", \
                 tool_description="Determine and resolve the correct import paths for a given Python file")
         
-        # 3. Create manager agent with agent tools
+        # 3. Create file system agent and convert to tool
+        file_system_agent = Agent(
+            name="File System Manager",
+            instructions=FILE_SYSTEM_AGENT_SYSTEM_PROMPT,
+            model="gpt-4o-mini",
+            output_type=FileSystemResult,
+            tools=[is_directory_exists,\
+                    create_directory,\
+                    write_file_content,\
+                    read_file_content,\
+                    is_file_in_directory]
+        )
+
+        file_system_tool = \
+            file_system_agent.as_tool(\
+                tool_name="File_System_Manager", \
+                tool_description="Manages the Output Directory (where test files will be created)")
+        
+        # 4. Create manager agent with agent tools
         self._manager_agent = Agent(
             name="Unit Test Manager",
             instructions=MANAGER_AGENT_SYSTEM_PROMPT,
             model="gpt-4o-mini",
-            tools=[unit_test_tool, import_path_tool]
+            tools=[unit_test_tool, import_path_tool, file_system_tool]
         )
     
     async def run(self, prompt: str, trace_name: str) -> Any:
@@ -68,7 +94,7 @@ class UnitTestManager:
         
         with trace(trace_name, trace_id=trace_id):
             self.logger.debug(f'[Unit Test Manager] Starting Runner.run with trace_name={trace_name}')
-            result = await Runner.run(self._manager_agent, prompt, max_turns=3)
+            result = await Runner.run(self._manager_agent, prompt, max_turns=10)
             self.logger.debug(f'[Unit Test Manager] Completed Runner.run')
             return result.final_output
 
