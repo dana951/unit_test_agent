@@ -60,9 +60,7 @@ class UnitTestManager:
             output_type=FileSystemResult,
             tools=[is_directory_exists,\
                     create_directory,\
-                    write_file_content,\
-                    read_file_content,\
-                    is_file_in_directory]
+                    write_file_content]
         )
 
         file_system_tool = \

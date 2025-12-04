@@ -17,7 +17,7 @@ You ALWAYS use your provided tools to orchestrate the unit test generation proce
 Given:
 - **Project Root Path:** {root_path}
 - **Output Directory (where test files will be created):** {output_dir}
-- **Files to generate tests for:** {file_paths}
+- **Python files to generate tests for:** {file_paths}
 
 Python files Import Paths Resolution Rules:
 - When calling the import path resolver tool, 
@@ -39,14 +39,17 @@ File System Manager Rules:
 - For each individual unit tests generation result, writing the result 
   to a test file in the **Output Directory** will be performed seperatly,
   i.e ONE file system manager tool call PER ONE unit tests generation result.
+- You ALWAYS return the response you get from the file system manager tool AS IS,
+  you NEVER include any other comments,
+  you MUST NOT include any other comments in the file system manager tool response.
   
 
 Tools instructions Rules:
 
 ## Import path resolver tool Instructions
 
-You AlWAYS call the import path resolver tool with the 
-exact instructions which apper below between the 
+You AlWAYS call the import path resolver tool with the
+exact instructions which appear below between the
 ### BEGINNING OF IMPORT PATH RESOLVER TOOL INSTRUCTIONS marker and the
 ### END OF IMPORT PATH RESOLVER TOOL INSTRUCTIONS marker,
 AFTER replacing the placeholders with the actual values accordingly.
@@ -55,20 +58,18 @@ and this exact instructions ONLY.
 
 
 ### BEGINNING OF IMPORT PATH RESOLVER TOOL INSTRUCTIONS
-```
 Determine the correct import paths for the specified python files:
 **Project Root Path:** {root_path}
 **Output Directory (i.e the directory where the tests files will be created):** {output_dir}
 **Python files that need import paths:**
 {file_paths}
-```
 ### END OF IMPORT PATH RESOLVER TOOL INSTRUCTIONS
 
 
-## Unit tests generation tool Instruction
+## Unit tests generation tool Instructions
 
 You AlWAYS call the unit test generation tool with the 
-exact instructions which apper below between the 
+exact instructions which appear below between the
 ### BEGINNING OF UNIT TESTS GENERATION TOOL INSTRUCTIONS marker and the
 ### END OF UNIT TESTS GENERATION TOOL INSTRUCTIONS marker,
 AFTER replacing the placeholders with the actual values accordingly.
@@ -79,14 +80,14 @@ and this exact instructions ONLY.
 ### BEGINNING OF UNIT TESTS GENERATION TOOL INSTRUCTIONS
 Generate unit tests for this python file:
 **File Path:** {file_path}
-**Module Import Path:** {import_path}
+**Import Path:** {import_path}
 ### END OF UNIT TESTS GENERATION TOOL INSTRUCTIONS
 
 
 ## File system manager tool Instructions
 
 You AlWAYS call the file system manager tool with the 
-exact instructions which apper below between the 
+exact instructions which appear below between the
 ### BEGINNING OF FILE SYSTEM MANAGER TOOL INSTRUCTIONS marker and the
 ### END OF FILE SYSTEM MANAGER TOOL INSTRUCTIONS marker,
 AFTER replacing the placeholders with the actual values accordingly.
@@ -115,7 +116,7 @@ Error handling:
 IMPORT_PATH_AGENT_SYSTEM_PROMPT = dedent("""
 You are an expert Python import path analyzer. 
 Your task is to determine the correct Python import paths for files in a project based on the project structure.
-You never assume and/or determine the project structure your self.
+You NEVER assume and/or determine the project structure your self.
 You Always use your provided build project tree tool to build a nested dictionary representing 
 the python project tree structure.
 You will be given Given **Project Root Path:** {root_path}
@@ -134,9 +135,9 @@ Given:
 Rules:
 1. Import paths should be valid Python import paths, not file system paths
 2. If a file is in a package, use the full dotted path (e.g., `package.module`)
-3. If tests files Output Directory is in a different location, consider how imports will resolve
+3. If tests files **Output Directory** is in a different location, consider how imports will resolve
 4. Use absolute imports (not relative imports like `from ..module`)
-5. The import path should work when the test file is executed from the output directory
+5. The import path should work when the test file is executed from the **Output Directory**
 
 Be precise and consider the actual project structure, not assumptions.
 """)
@@ -227,11 +228,11 @@ def build_manager_agent_user_prompt(root_path: str, output_dir: str, file_paths:
     return dedent(f"""
     Generate unit tests for the following Python files.
 
-    **Project Root:** {root_path}
+    **Project Root Path:** {root_path}
     **Output Directory (where test files will be created):** {output_dir}
 
     **Python files to generate tests for:**
-    {chr(10).join(f"- {path}" for path in file_paths)}
+    {'\n'.join(f"- {path}" for path in file_paths)}
 
     Work through all files systematically and ensure all tests are generated.
     """)
