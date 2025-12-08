@@ -31,7 +31,7 @@ class UnitTestManager:
             name="Unit Test Generator",
             instructions=UNIT_TEST_AGENT_SYSTEM_PROMPT,
             model="gpt-4o-mini",
-            tools=[read_file_content, get_test_file_name],
+            tools=[read_file_content],
             output_type=UnitTestResult
         )
         unit_test_tool = \

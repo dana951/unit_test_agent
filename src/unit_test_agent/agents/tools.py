@@ -90,40 +90,5 @@ def is_file_in_directory(file_path: str, directory_path: str) -> dict[str, bool]
     logger.info(f"File {file_path} is {'IN' if is_file_in_directory else 'NOT IN'} directory {directory_path}")
     return {"is_file_in_directory": is_file_in_directory}
 
-
-@function_tool
-def get_test_file_name(file_path: str) -> dict[str, str]:
-    """
-    Derive test file name from the given file path.
-
-    Args:
-        file_path: Path to the file
-
-    Returns:
-        a dictionary with the test file name and the file path
-
-    Raises:
-        ValueError: If file_path is not a valid file
-    """
-
-    path = Path(file_path)
-
-    # Check if it's really a file
-    if not path.is_file():
-        logger.error(f"Path is not a file: {file_path}")
-        raise ValueError(f"Path is not a file: {file_path}")
-        # ToDo - handle this error gracefully
-
-    # Get the filename and append 'test_' prefix
-    original_name = path.name
-    test_name = f"test_{original_name}"
-
-    logger.info(f"Derived test filename '{test_name}' from file '{file_path}'")
-
-    return {"file_name": test_name, "file_path": file_path, "status": "success"}
-
-
-
-
 # make utility function a function tool
 build_project_structure_tree = function_tool(build_project_tree)
