@@ -6,16 +6,18 @@ from .prompts import (
     MANAGER_AGENT_SYSTEM_PROMPT,
     IMPORT_PATH_AGENT_SYSTEM_PROMPT,
     UNIT_TEST_AGENT_SYSTEM_PROMPT,
-    FILE_SYSTEM_AGENT_SYSTEM_PROMPT
+    FILE_SYSTEM_AGENT_SYSTEM_PROMPT,
+    DOCKER_CONTAINER_MANAGER_AGENT_SYSTEM_PROMPT
 )
-from .models import FileImportList, UnitTestResult, FileSystemResult
+from .models import FileImportList, UnitTestResult, FileSystemResult, DockerContainerResult
 from .tools import (build_project_structure_tree, 
                     is_directory_exists,
                     create_directory,
                     is_file_in_directory,
                     read_file_content,
                     write_file_content,
-                    get_test_file_name)
+                    run_docker_container,
+                    remove_docker_container)
 from ..logger import get_logger
 
 
@@ -67,13 +69,27 @@ class UnitTestManager:
             file_system_agent.as_tool(\
                 tool_name="File_System_Manager", \
                 tool_description="Manages the Output Directory (where test files will be created)")
+
+        # 4. Create docker container manager agent and convert to tool
+        docker_container_agent = Agent(
+            name="Docker Container Manager",
+            instructions=DOCKER_CONTAINER_MANAGER_AGENT_SYSTEM_PROMPT,
+            model="gpt-4o-mini",
+            tools=[run_docker_container,\
+                remove_docker_container],
+            output_type=DockerContainerResult
+        )
+        docker_container_tool = \
+            docker_container_agent.as_tool(
+                tool_name="Docker_Container_Manager", \
+                tool_description="Manages docker containers for running unit tests")
         
-        # 4. Create manager agent with agent tools
+        # 5. Create manager agent with agent tools
         self._manager_agent = Agent(
             name="Unit Test Manager",
             instructions=MANAGER_AGENT_SYSTEM_PROMPT,
             model="gpt-4o-mini",
-            tools=[unit_test_tool, import_path_tool, file_system_tool]
+            tools=[unit_test_tool, import_path_tool, docker_container_tool, file_system_tool]
         )
     
     async def run(self, prompt: str, trace_name: str) -> Any:

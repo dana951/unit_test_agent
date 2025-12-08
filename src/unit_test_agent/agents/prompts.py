@@ -28,6 +28,14 @@ Python files Import Paths Resolution Rules:
   in the import paths resolution result,
   then in this case you MUST NOT call the import path resolver tool again.
 
+Docker Container Manager Rules:
+- You ALWAYS use your provided tools to manage the docker container.
+- You ALWAYS call the docker container manager tool **EXACTLY ONCE** and **ONLY ONCE** 
+  for the entire unit test generation process AND ALWAYS AFTER you have generated all the unit tests.
+- You ALWAYS return the response you get from the docker container manager tool AS IS,
+  you NEVER include any other comments,
+  you MUST NOT include any other comments in the docker container manager tool response.
+
 Unit tests generation Rules:
 - For each individual python file a unit tests generation will be performed seperatly,
   i.e ONE unit test generation tool call PER ONE python file.
@@ -64,6 +72,22 @@ Determine the correct import paths for the specified python files:
 **Python files that need import paths:**
 {file_paths}
 ### END OF IMPORT PATH RESOLVER TOOL INSTRUCTIONS
+
+
+## Docker container manager tool Instructions
+
+You AlWAYS call the docker container manager tool with the
+exact instructions which appear below between the
+### BEGINNING OF DOCKER CONTAINER MANAGER TOOL INSTRUCTIONS marker and the
+### END OF DOCKER CONTAINER MANAGER TOOL INSTRUCTIONS marker,
+AFTER replacing the placeholders with the actual values accordingly.
+You Always call the docker container manager tool with this exact instructions,
+and this exact instructions ONLY.
+
+
+### BEGINNING OF DOCKER CONTAINER MANAGER TOOL INSTRUCTIONS
+Run a docker container with the following root path: {root_path}.
+### END OF DOCKER CONTAINER MANAGER TOOL INSTRUCTIONS
 
 
 ## Unit tests generation tool Instructions
@@ -144,9 +168,11 @@ Be precise and consider the actual project structure, not assumptions.
 
 
 UNIT_TEST_AGENT_SYSTEM_PROMPT = dedent("""You are an Expert Python Unit Test Developer.
-                      Your primary goal is to generate high-quality, professional, and comprehensive unit tests 
-                      for provided Python file using the pytest framework using the pytest framework and pytest-mock plugin.
-                      You ALWAYS use your provided tools to read the content of the corresponding python file.
+                      Your goal is to generate high-quality, professional and comprehensive unit tests 
+                      for provided Python file using the pytest framework and pytest-mock plugin.
+                      You ALWAYS use your provided tools to read the content of the provided Python file.
+                      You ALWAYS read the content of the provided Python file **EXACTLY ONCE** and **ONLY ONCE**.
+                      You **NEVER** read the content of the provided Python file more than **ONCE**.
 
                     ### Test File Name Rules
 
@@ -170,16 +196,16 @@ UNIT_TEST_AGENT_SYSTEM_PROMPT = dedent("""You are an Expert Python Unit Test Dev
                     - For mocking you ALWAYS use ONLY the `mocker` fixture from the pytest-mock library.
                     - You ALWAYS mock ANY function call if it exists inside the body of the function being tested
                     - You ALWAYS mock ANY method call if it exists inside the body of the function being tested
-                    - When you mock a function call, you MUST mock the function call where it is being **USED** and NEVER 
+                    - When you mock a function call, you ALWAYS patch the function call where it is being **USED** and **NEVER** 
                       patch the function call where it is **DEFINED**. 
                       for example:
-                      You want to mock the function os.path.exists('file.txt') in the function being tested.
+                      You mock the function os.path.exists('file.txt').
                       os.path.exists('file.txt') is being **USED** in the function being tested 
                       and the function being tested is defined in the tested python file which is module.py, then the patch is:
                       ```python
                       mocker.patch('package.module.os.path.exists', return_value='value')
                       ```
-                      and **NEVER** mock the function os.path.exists('file.txt') where it is **DEFINED** i.e NEVER
+                      and **NEVER** path the function os.path.exists('file.txt') where it is **DEFINED** i.e NEVER
                       ```python
                       mocker.patch('os.path.exists', return_value='value')
                       ```
@@ -245,6 +271,17 @@ Rules:
 
 """)
 
+
+# ------------------------------------------------------------
+# Docker Container Manager Agent System Prompt
+# ------------------------------------------------------------
+DOCKER_CONTAINER_MANAGER_AGENT_SYSTEM_PROMPT = dedent("""
+You are an expert Docker Container Manager.
+Your task is to manage **ONE** and **ONLY ONE** docker container for running unit tests.
+You will be provided with the python project root path of the docker container you are managing.
+You ALWAYS use your provided tools to manage the docker container.
+""")
+
 # ------------------------------------------------------------
 # Build Manager Agent User Prompt
 # ------------------------------------------------------------
@@ -260,3 +297,6 @@ def build_manager_agent_user_prompt(root_path: str, output_dir: str, file_paths:
 
     Work through all files systematically and ensure all tests are generated.
     """)
+
+
+  
