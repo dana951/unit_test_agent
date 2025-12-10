@@ -77,3 +77,45 @@ def build_project_tree(root_path: str) -> dict | None:
             return None
         
         return build_node(root)
+
+
+def get_run_test_result(message: str,\
+                        status: str,\
+                        unit_test_file_path: str,\
+                        returncode: int,\
+                        command: list[str] | None,\
+                        stdout: str | None,\
+                        stderr: str | None,\
+                        is_unexpected_error: bool = False) -> dict[str, str]:
+    """
+    Get the result of the unit test run.
+    """
+    return {"message": message, 
+            "status": status, 
+            "unit_test_file_path": unit_test_file_path,
+            "returncode": returncode, 
+            "command": command,
+            "stdout": stdout,
+            "stderr": stderr,
+            "is_unexpected_error": is_unexpected_error
+            }
+
+# Dana delete this function ########################################################
+from pathlib import Path
+import uuid
+
+# def add_suffix_to_filename(file_path: str) -> str:
+#     p = Path(file_path)
+#     stem = p.stem                     # "file_name"
+#     suffix = p.suffix                 # ".py"
+#     short = str(uuid.uuid4())[:8]     # short random suffix
+#     return f"{stem}_{short}{suffix}"
+
+def add_suffix_to_filename(file_path: str) -> str:
+    p = Path(file_path)
+    stem = p.stem                     # "file_name"
+    suffix = p.suffix                 # ".py"
+    short = str(uuid.uuid4())[:8]     # short random suffix
+    new_name = f"{stem}_{short}{suffix}"
+    return str(p.parent / new_name)    # "/path/to/direct_parent/file_name_<uuid>.py"
+########################################################

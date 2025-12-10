@@ -7,9 +7,10 @@ from .prompts import (
     IMPORT_PATH_AGENT_SYSTEM_PROMPT,
     UNIT_TEST_AGENT_SYSTEM_PROMPT,
     FILE_SYSTEM_AGENT_SYSTEM_PROMPT,
-    DOCKER_CONTAINER_MANAGER_AGENT_SYSTEM_PROMPT
+    DOCKER_CONTAINER_MANAGER_AGENT_SYSTEM_PROMPT,
+    UNIT_TEST_RUNNER_AGENT_SYSTEM_PROMPT
 )
-from .models import FileImportList, UnitTestResult, FileSystemResult, DockerContainerResult
+from .models import FileImportList, UnitTestResult, FileSystemResult, DockerContainerResult, UnitTestRunnerReport
 from .tools import (build_project_structure_tree, 
                     is_directory_exists,
                     create_directory,
@@ -17,7 +18,8 @@ from .tools import (build_project_structure_tree,
                     read_file_content,
                     write_file_content,
                     run_docker_container,
-                    remove_docker_container)
+                    remove_docker_container,
+                    run_unit_test)
 from ..logger import get_logger
 
 
@@ -39,7 +41,9 @@ class UnitTestManager:
         unit_test_tool = \
             unit_test_agent.as_tool(
                 tool_name="Unit_Test_Generator", \
-                tool_description="Generates unit tests for a given Python file")
+                tool_description="Generates unit tests for a given Python file\
+                     and in case failures are detected in the generated unit tests run results,\
+                     then FIXES the failed generated unit tests")
         
         # 2. Create import path agent and convert to tool
         import_path_agent = Agent(
@@ -52,7 +56,8 @@ class UnitTestManager:
         import_path_tool = \
             import_path_agent.as_tool(\
                 tool_name="Import_Path_Resolver", \
-                tool_description="Determine and resolve the correct import paths for a given Python file")
+                tool_description="Get ALL the python files to generate unit tests for and For Each python file path determine\
+                     the import path to use in the corresponding unit test file")
         
         # 3. Create file system agent and convert to tool
         file_system_agent = Agent(
@@ -82,14 +87,27 @@ class UnitTestManager:
         docker_container_tool = \
             docker_container_agent.as_tool(
                 tool_name="Docker_Container_Manager", \
-                tool_description="Manages docker containers for running unit tests")
+                tool_description="Manages the docker container used to run the generated unit tests")
+
+        # 5. Create unit test agent and convert to tool
+        unit_test_runner_agent = Agent(
+            name="Unit Test Runner",
+            instructions=UNIT_TEST_RUNNER_AGENT_SYSTEM_PROMPT,
+            model="gpt-4o-mini",
+            tools=[read_file_content, run_unit_test],
+            output_type=UnitTestRunnerReport
+        )
+        unit_test_runner_tool = \
+            unit_test_runner_agent.as_tool(
+                tool_name="Unit_Test_Runner", \
+                tool_description="Runs a given Python unit test file and returns the results")
         
-        # 5. Create manager agent with agent tools
+        # 6. Create manager agent with agent tools
         self._manager_agent = Agent(
             name="Unit Test Manager",
             instructions=MANAGER_AGENT_SYSTEM_PROMPT,
             model="gpt-4o-mini",
-            tools=[unit_test_tool, import_path_tool, docker_container_tool, file_system_tool]
+            tools=[unit_test_tool, import_path_tool, docker_container_tool, file_system_tool, unit_test_runner_tool]
         )
     
     async def run(self, prompt: str, trace_name: str) -> Any:
@@ -108,7 +126,7 @@ class UnitTestManager:
         
         with trace(trace_name, trace_id=trace_id):
             self.logger.debug(f'[Unit Test Manager] Starting Runner.run with trace_name={trace_name}')
-            result = await Runner.run(self._manager_agent, prompt, max_turns=10)
+            result = await Runner.run(self._manager_agent, prompt, max_turns=3)
             self.logger.debug(f'[Unit Test Manager] Completed Runner.run')
             return result.final_output
 
