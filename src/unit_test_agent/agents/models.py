@@ -45,7 +45,7 @@ class FailedTest(BaseModel):
 
 class FailedUnitTestReport(BaseModel):
     """Response containing the unit test file name and the status of the unit test runner operation."""
-    short_test_summary_info: str = Field(description="This is a short test summary info (for example: 2 passed, 1 failed, 3 skipped).")
+    short_test_summary_info: str = Field(description="This is a short test summary info (for example: 3 failed, 2 passed, 1 skipped, 0 xfailed, 0 xpassed, 1 error).")
     failed_tests_total_number: int = Field(description="The total number of the FAILED tests.")
     failed_tests: List[FailedTest] = Field(description="This is a list failed tests")
 

@@ -15,8 +15,9 @@ logger = get_logger(__name__)
 @function_tool
 def read_file_content(file_path: str) -> dict[str, str]:
     """
-    Read the content of a file.
-    
+    Given a file path, this tool returns a dictionary containing the "file_content" which is the content of the given file path 
+    and the "file_path" which is the given file path itself.
+
     Args:
         file_path: the path to the file to read the content of
     Returns:
@@ -46,7 +47,7 @@ def write_file_content(file_path: str, file_content: str) -> None:
         file_path: Path to the file
         file_content: Content to write to the file
     """
-    logger.info(f"Writing file content to {file_path}")
+    logger.info(f"[WRITE_FILE_CONTENT TOOL] Writing file content to {file_path}")
 
     # Dana delete this block ########################################################
     # file_path = add_suffix_to_filename(file_path)
@@ -55,8 +56,8 @@ def write_file_content(file_path: str, file_content: str) -> None:
     with open(file_path, 'wt') as file:
         file.write(file_content)
 
-    logger.info(f"File content written to {file_path}")
-    return {"message": f"File content written to {file_path}", "status": "success"}
+    logger.info(f"[WRITE_FILE_CONTENT TOOL] File content written to {file_path}")
+    return {"message": f"[WRITE_FILE_CONTENT TOOL] File content written to {file_path}", "status": "success"}
 
 
 @function_tool

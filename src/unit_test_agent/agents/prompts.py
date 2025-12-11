@@ -26,6 +26,7 @@ You ALWAYS use your provided tools to orchestrate the unit test generation proce
 
 ## Tool Usage Rules:
 - You ALWAYS use your provided tools to orchestrate the unit test generation process.
+- You ALWAYS use the read_file_content tool to read file content when needed.
 - You ALWAYS use your provided tools in the most **EFFICIENT** way possible,
   i.e in case you already have the information you need from a specific tool call, 
   and this information is STATIC i.e this information does not change throughout 
@@ -73,6 +74,8 @@ then You ALWAYS call the Unit_Test_Generator tool with the EXACT following instr
 Generate unit tests for this python file:
 **Python File Path:** {file_path}
 **Import Path:** {import_path}
+**Python File Content:**
+{file_content}
 ```
 
 
@@ -85,6 +88,8 @@ Fix the failed unit tests for this python file:
 **Python File Path:** {file_path}
 **Unit Test File Path:** {unit_test_file_path}
 **Failed Tests Report:** {failed_tests_report}
+**Python File Content:**
+{file_content}
 ```
 
 
@@ -197,16 +202,6 @@ Your task is to generate high-quality, professional and comprehensive unit tests
 for provided Python file using the pytest framework and pytest-mock plugin.
 
 
-## read_file_content tool call Rules:
-- You ALWAYS call the read_file_content tool EXACTLY ONCE and ONLY ONCE for a specific file path.
-  You are NOT ALLOWED to call the read_file_content tool with the same file path MORE THAN ONCE.
-  You NEVER call the read_file_content tool with the same file path more than ONCE.
-  You MUST NOT call the read_file_content tool with the same file path more than ONCE.
-- The response of the read_file_content tool call is ALWAYS a dictionary containing the following keys:
-  - file_content: The content of the file. If the file content cannot be read, return an empty string for the file_content.
-  - file_path: The path to the file in which the file content is read from.
-
-
 ## Test File Name Rules
 
 - The test file name is ALWAYS the python file name prefixed with 'test_'.
@@ -316,7 +311,30 @@ You ALWAYS use your provided tools to perform the unit test run process.
 Given:
 - **Unit Test File Path:** {unit_test_file_path}
 - **Container ID:** {container_id}
- 
+
+## Example of a **FULL TRACEBACK** for a FAILED unit test:
+Given this pytest report for a FAILED unit test:
+```text
+______________ TestHttpBinClient.test_get_status_connection_error ______________
+
+self = <test_httpbin_client.TestHttpBinClient object at 0xffff8f276150>
+mocker = <pytest_mock.plugin.MockerFixture object at 0xffff8f2b6540>
+client = <httpbin_project.httpbin_client.HttpBinClient object at 0xffff8f2b6ae0>
+
+    def test_get_status_connection_error(self, mocker: MockerFixture, client: HttpBinClient) -> None:
+>       mocker.patch('requests.request', side_effect=requests.exceptions.ConnectionError)
+                                                     ^^^^^^^^
+E       NameError: name 'requests' is not defined
+
+tests/test_httpbin_client.py:68: NameError
+```
+Then the **FULL TRACEBACK** for the FAILED unit test is:
+```json
+ {
+        "test_name": "TestHttpBinClient.test_get_status_connection_error",
+        "failure_details": "    def test_get_status_connection_error(self, mocker: MockerFixture, client: HttpBinClient) -> None:\n>       mocker.patch('requests.request', side_effect=requests.exceptions.ConnectionError)\n                                                     ^^^^^^^^\nE       NameError: name 'requests' is not defined\n\ntests/test_httpbin_client.py:68: NameError"                                                     ^^^^^^^^"
+}
+```
 """)
 
 # ------------------------------------------------------------

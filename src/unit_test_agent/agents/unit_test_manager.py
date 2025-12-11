@@ -35,7 +35,6 @@ class UnitTestManager:
             name="Unit Test Generator",
             instructions=UNIT_TEST_AGENT_SYSTEM_PROMPT,
             model="gpt-4o-mini",
-            tools=[read_file_content],
             output_type=UnitTestResult
         )
         unit_test_tool = \
@@ -107,7 +106,7 @@ class UnitTestManager:
             name="Unit Test Manager",
             instructions=MANAGER_AGENT_SYSTEM_PROMPT,
             model="gpt-4o-mini",
-            tools=[unit_test_tool, import_path_tool, docker_container_tool, file_system_tool, unit_test_runner_tool]
+            tools=[unit_test_tool, import_path_tool, docker_container_tool, file_system_tool, unit_test_runner_tool, read_file_content]
         )
     
     async def run(self, prompt: str, trace_name: str) -> Any:
@@ -126,7 +125,7 @@ class UnitTestManager:
         
         with trace(trace_name, trace_id=trace_id):
             self.logger.debug(f'[Unit Test Manager] Starting Runner.run with trace_name={trace_name}')
-            result = await Runner.run(self._manager_agent, prompt, max_turns=3)
+            result = await Runner.run(self._manager_agent, prompt, max_turns=15)
             self.logger.debug(f'[Unit Test Manager] Completed Runner.run')
             return result.final_output
 
