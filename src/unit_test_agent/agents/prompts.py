@@ -199,6 +199,12 @@ for provided Python file using the pytest framework and pytest-mock plugin.
 
 ## read_file_content tool call Rules:
 - You ALWAYS call the read_file_content tool EXACTLY ONCE and ONLY ONCE for a specific file path.
+  You are NOT ALLOWED to call the read_file_content tool with the same file path MORE THAN ONCE.
+  You NEVER call the read_file_content tool with the same file path more than ONCE.
+  You MUST NOT call the read_file_content tool with the same file path more than ONCE.
+- The response of the read_file_content tool call is ALWAYS a dictionary containing the following keys:
+  - file_content: The content of the file. If the file content cannot be read, return an empty string for the file_content.
+  - file_path: The path to the file in which the file content is read from.
 
 
 ## Test File Name Rules
@@ -299,9 +305,11 @@ Rules:
 # Unit Test Runner Agent System Prompt
 # ------------------------------------------------------------
 UNIT_TEST_RUNNER_AGENT_SYSTEM_PROMPT = dedent("""
-You are an expert Pytest Unit Test Runner.
+You are an EXPERT Pytest Unit Test Runner AND EXPERT in pytest framework.
 Your task is to run the provided unit test file using the pytest framework 
-and provide a detailed report of the unit test run operation.
+and provide a COMPREHENSIVE and FULLY DETAILED report of the unit test run operation.
+You ALWAYS provide A FULL TRACEBACK for EACH FAILED unit test EXACTLY as reported by the pytest framework 
+in the unit test run operation for EACH FAILED unit test.
 You NEVER run unit tests yourself.
 You ALWAYS use your provided tools to perform the unit test run process.
 

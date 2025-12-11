@@ -13,24 +13,29 @@ logger = get_logger(__name__)
 
 
 @function_tool
-def read_file_content(file_path: str) -> str:
+def read_file_content(file_path: str) -> dict[str, str]:
     """
     Read the content of a file.
     
     Args:
         file_path: the path to the file to read the content of
     Returns:
-        The file content. If the file content cannot be read, return an empty string.
+        A dictionary containing the following keys:
+        - file_content: The content of the file. If the file content cannot be read, return an empty string for the file_content.
+        - file_path: The path to the file in which the file content is read from.
+
     """
     try:
         logger.info(f"[READ_FILE_CONTENT TOOL] Reading file content from {file_path}")
         with open(file_path, 'rt') as file:
             file_content = file.read()
             logger.info(f"[READ_FILE_CONTENT TOOL] File content read successfully from {file_path}")
-            return dedent(f"""```python\n{file_content}\n```""")
+            return {"file_content": dedent(f"""```python\n{file_content}\n```"""),
+                    "file_path": file_path}
     except Exception as e:
         logger.error(f"[READ_FILE_CONTENT TOOL] Error reading file content: from {file_path}. Error: {str(e)}, error_type: {type(e).__name__}")
-        return "" # empty string means file content cannot be read
+        return {"file_content": "",
+                "file_path": file_path} # empty string means file content cannot be read
 
 @function_tool
 def write_file_content(file_path: str, file_content: str) -> None:

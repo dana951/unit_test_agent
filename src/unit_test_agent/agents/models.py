@@ -40,13 +40,13 @@ class DockerContainerResult(BaseModel):
 class FailedTest(BaseModel):
     """Response containing the name and the failure details of the failed test."""
     test_name: str = Field(description="The name of the test that failed")
-    failure_details: str = Field(description="The failure details of the test that failed")
+    failure_details: str = Field(description="The COMPREHENSIVE and DETAILED failure details of the test that failed")
 
 
 class FailedUnitTestReport(BaseModel):
     """Response containing the unit test file name and the status of the unit test runner operation."""
-    failed_tests_short_summary: str = Field(description="This is a short test summary info about the failed tests.")
-    failed_tests_total_number: int = Field(description="The total number of failed tests.")
+    short_test_summary_info: str = Field(description="This is a short test summary info (for example: 2 passed, 1 failed, 3 skipped).")
+    failed_tests_total_number: int = Field(description="The total number of the FAILED tests.")
     failed_tests: List[FailedTest] = Field(description="This is a list failed tests")
 
 class UnitTestRunnerDebugInfo(BaseModel):
