@@ -27,11 +27,7 @@ def read_file_content(file_path: str) -> str:
         with open(file_path, 'rt') as file:
             file_content = file.read()
             logger.info(f"[READ_FILE_CONTENT TOOL] File content read successfully from {file_path}")
-            return dedent(f"""
-                ```python
-                {file_content}
-                ```
-                """)
+            return dedent(f"""```python\n{file_content}\n```""")
     except Exception as e:
         logger.error(f"[READ_FILE_CONTENT TOOL] Error reading file content: from {file_path}. Error: {str(e)}, error_type: {type(e).__name__}")
         return "" # empty string means file content cannot be read

@@ -16,10 +16,11 @@ class FileImportList(BaseModel):
 
 
 class UnitTestResult(BaseModel):
-    """Response containing the test file name and the test file content."""
+    """Response containing the test file name and the test file contenta 
+       and the python file path that the unit tests are generated for."""
     test_file_name: str = Field(description="The test file name")
     test_file_content: str = Field(description="The test file content")
-    python_file_path: str = Field(description="The Python file path")
+    python_file_path: str = Field(description="The Python file path that the unit tests are generated for")
 
 
 
