@@ -1,4 +1,6 @@
 from pathlib import Path
+import uuid
+
 from .logger import get_logger
 
 logger = get_logger(__name__)
@@ -178,14 +180,13 @@ def run_docker_container(root_path: str) -> dict[str, str]:
             "docker", "run",
             "-d",  # Detached mode
             "--name", container_name,
-            "-v", f"{root_path_abs}:/python_root:ro",  # Bind mount project root as read-only
+            "-v", f"{root_path_abs}:/python_root",  # Bind mount project root
             "-w", "/workspace",  # Set working directory
             image_name,
             "sh", "-c", setup_command
         ]
         
         logger.info(f"[DOCKER TOOL] Executing: {' '.join(shlex.quote(str(arg)) for arg in docker_cmd)}")
-        
         result = subprocess.run(
             docker_cmd,
             capture_output=True,
@@ -193,8 +194,13 @@ def run_docker_container(root_path: str) -> dict[str, str]:
             check=True
         )
         container_id = result.stdout.strip()
-        logger.info(f"[DOCKER TOOL] Docker container {container_name} started with ID: {container_id}")
+        
        
+        # Dana - ToDo - verify the container not imiidiatly exist and then it seems as if container is running but not ready
+        # when we check just before it immidiatly exit
+        logger.info(f"[DOCKER TOOL] *****DANA - PUT sleep 15 seconds to verify the container is ready - ToDo Remove this")
+        import time
+        time.sleep(15)
         # Wait for container to be ready
         if not _wait_for_container_ready(container_name, container_id):
             return {
@@ -205,9 +211,10 @@ def run_docker_container(root_path: str) -> dict[str, str]:
             }
         
         # Wait a bit more for setup to complete
-        logger.info(f"[DOCKER TOOL] Waiting for container setup to complete...")
-        time.sleep(5)
         
+        logger.info(f"[DOCKER TOOL] Docker container {container_name} started with ID: {container_id},\
+             returncode: {result.returncode}, stdout: {result.stdout}, stderr: {result.stderr}")
+
         return {
             "status": "success",
             "container_id": container_id,

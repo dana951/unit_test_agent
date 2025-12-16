@@ -4,7 +4,7 @@ from agents import function_tool
 from textwrap import dedent
 from pathlib import Path
 import subprocess
-
+import json
 
 from ..utils import (build_project_tree,
                     get_run_test_result,
@@ -59,7 +59,7 @@ def write_file_content(file_path: str, file_content: str) -> None:
     with open(file_path, 'wt') as file:
         file.write(file_content)
 
-    logger.info(f"[WRITE_FILE_CONTENT TOOL] File content written to {file_path}")
+    logger.info(f"[WRITE_FILE_CONTENT TOOL] File content written to {file_path}, status: success")
     return {"message": f"File content written to {file_path}", "status": "success"}
 
 
@@ -71,9 +71,9 @@ def is_directory_exists(directory_path: str) -> dict[str, bool]:
     Args:
         directory_path: Path to the directory
     """
-    logger.info(f"Checking if directory {directory_path} exists")
+    logger.info(f"[IS_DIRECTORY_EXISTS TOOL] Checking if directory {directory_path} exists")
     is_directory_exists = Path(directory_path).exists()
-    logger.info(f"Directory {directory_path} is {'EXISTS' if is_directory_exists else 'DOES NOT EXIST'}")
+    logger.info(f"[IS_DIRECTORY_EXISTS TOOL] Directory {directory_path} {'EXISTS' if is_directory_exists else 'DOES NOT EXIST'}")
 
 
 @function_tool
@@ -85,15 +85,15 @@ def create_directory(directory_path: str) -> dict[str, str]:
         directory_path: Path to the directory
     """
 
-    logger.info(f"Creating directory {directory_path}")
+    logger.info(f"[CREATE_DIRECTORY TOOL] Creating directory {directory_path}")
 
     try:
         Path(directory_path).mkdir(parents=True, exist_ok=True)
-        logger.info(f"Directory {directory_path} created successfully")
+        logger.info(f"[CREATE_DIRECTORY TOOL] Directory {directory_path} created successfully")
         message = f"Directory {directory_path} created successfully"
         status = "success"
     except OSError as e:
-        logger.error(f"Error creating directory {directory_path}: {e}")
+        logger.error(f"[CREATE_DIRECTORY TOOL] Error creating directory {directory_path}: {e}")
         message = f"Error creating directory {directory_path}: {e}"
         status = "error"
     return {"message": message, "status": status}
@@ -108,9 +108,9 @@ def is_file_in_directory(file_path: str, directory_path: str) -> dict[str, bool]
         file_path: Path to the file
         directory_path: Path to the directory
     """
-    logger.info(f"Checking if file {file_path} is in directory {directory_path}")
+    logger.info(f"[IS_FILE_IN_DIRECTORY TOOL] Checking if file {file_path} is in directory {directory_path}")
     is_file_in_directory = Path(file_path).parent.resolve() == Path(directory_path).resolve()
-    logger.info(f"File {file_path} is {'IN' if is_file_in_directory else 'NOT IN'} directory {directory_path}")
+    logger.info(f"[IS_FILE_IN_DIRECTORY TOOL] File {file_path} is {'IN' if is_file_in_directory else 'NOT IN'} directory {directory_path}")
     return {"is_file_in_directory": is_file_in_directory}
 
 
@@ -126,19 +126,20 @@ def is_code_review_max_attempts_reached(unit_test_file_name: str) -> dict[str, s
     """
     global code_review_max_attempts
     max_allowed_code_review_attempts = 2
-    logger.info(f"[CODE REVIEWER MAX ATTEMPTS TOOL] max_allowed_code_review_attempts is: {max_allowed_code_review_attempts}")
     num_code_review_attempts = code_review_max_attempts.setdefault(unit_test_file_name, 0) + 1
     code_review_max_attempts[unit_test_file_name] = num_code_review_attempts
     if num_code_review_attempts > max_allowed_code_review_attempts:
         res = {"is_code_review_max_attempts_reached": True, "num_code_review_attempts": num_code_review_attempts, 
         "max_allowed_code_review_attempts": max_allowed_code_review_attempts,
+        "unit_test_file_name": unit_test_file_name,
         "message": f"Maximum number of code review attempts REACHED for unit test file {unit_test_file_name}"}
-        logger.info(f"[CODE REVIEWER MAX ATTEMPTS TOOL] MAX ATTEMPTS **REACHED**: {res}")
+        logger.info(f"[CODE REVIEWER MAX ATTEMPTS TOOL] MAX ATTEMPTS **REACHED**:\n{json.dumps(res, indent=2)}")
     else:
         res = {"is_code_review_max_attempts_reached": False, "num_code_review_attempts": num_code_review_attempts, 
         "max_allowed_code_review_attempts": max_allowed_code_review_attempts,
+        "unit_test_file_name": unit_test_file_name,
         "message": f"Maximum number of code review attempts NOT REACHED for unit test file {unit_test_file_name}"}
-        logger.info(f"[CODE REVIEWER MAX ATTEMPTS TOOL] MAX ATTEMPTS **NOT REACHED**: {res}")
+        logger.info(f"[CODE REVIEWER MAX ATTEMPTS TOOL] MAX ATTEMPTS **NOT REACHED**:\n{json.dumps(res, indent=2)}")
     return res
 
 
@@ -149,19 +150,20 @@ def is_test_run_max_attempts_reached(unit_test_file_name: str) -> dict[str, str 
     """
     global test_run_max_attempts
     max_allowed_test_run_attempts = 2
-    logger.info(f"[UNIT TEST RUNNER TOOL] max_allowed_test_run_attempts is: {max_allowed_test_run_attempts}")
     num_test_run_attempts = test_run_max_attempts.setdefault(unit_test_file_name, 0) + 1
     test_run_max_attempts[unit_test_file_name] = num_test_run_attempts
     if num_test_run_attempts > max_allowed_test_run_attempts:
         res = {"is_test_run_max_attempts_reached": True, "num_test_run_attempts": num_test_run_attempts, 
         "max_allowed_test_run_attempts": max_allowed_test_run_attempts,
+        "unit_test_file_name": unit_test_file_name,
         "message": f"Maximum number of test runs attempts REACHED for unit test file {unit_test_file_name}"}
-        logger.info(f"[UNIT TEST RUNNER MAX ATTEMPTS TOOL] MAX ATTEMPTS **REACHED**: {res}")
+        logger.info(f"[UNIT TEST RUNNER MAX ATTEMPTS TOOL] MAX ATTEMPTS **REACHED**:\n{json.dumps(res, indent=2)}")
     else:
         res = {"is_test_run_max_attempts_reached": False, "num_test_run_attempts": num_test_run_attempts, 
         "max_allowed_test_run_attempts": max_allowed_test_run_attempts,
+        "unit_test_file_name": unit_test_file_name,
         "message": f"Maximum number of test runs attempts NOT REACHED for unit test file {unit_test_file_name}"}
-        logger.info(f"[UNIT TEST RUNNER MAX ATTEMPTS TOOL] MAX ATTEMPTS **NOT REACHED**: {res}")
+        logger.info(f"[UNIT TEST RUNNER MAX ATTEMPTS TOOL] MAX ATTEMPTS **NOT REACHED**:\n{json.dumps(res, indent=2)}")
     return res
   
 
@@ -365,6 +367,43 @@ def create_docker_image(root_path: str) -> dict[str, str]:
             "image_name": None,
             "image_id": None
         }
+
+@function_tool
+def remove_docker_image(image_id: str) -> dict[str, str]:
+    """
+    Remove a Docker image.
+
+    Args:
+        image_id: The ID of the Docker image to remove
+    Returns:
+        A dictionary containing the status and message.
+    """
+    logger.info(f"[DOCKER TOOL] Removing Docker image {image_id}")
+
+    try:
+        remove_cmd = ["docker", "rmi", image_id]
+        result = subprocess.run(
+            remove_cmd,
+            capture_output=True,
+            text=True,
+            check=True,
+            encoding='utf-8'
+        )
+        success_msg = f"Successfully removed Docker image {image_id},\
+            returncode: {result.returncode},\
+            stdout: {result.stdout},\
+            stderr: {result.stderr}"
+        logger.info(f"[DOCKER TOOL] {success_msg}")
+        return {"status": "success", "message": success_msg}
+    except subprocess.CalledProcessError as e:
+        error_msg = f"[Error removing Docker image. Error: {str(e)}, error_type: {type(e).__name__}"
+        logger.error(f"[DOCKER TOOL] {error_msg}")
+        return {"status": "error", "message": error_msg}
+    except Exception as e:
+        error_msg = f"[Unexpected error removing Docker image. Error: {str(e)}, error_type: {type(e).__name__}"
+        logger.error(f"[DOCKER TOOL] {error_msg}")
+        return {"status": "error", "message": error_msg}
+
 
 # make utility function a function tool
 build_project_structure_tree = function_tool(build_project_tree)

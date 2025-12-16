@@ -103,14 +103,17 @@ class UnitTestResult(BaseModel):
         Possible values are: 'success' (if code review pass AND if no failed tests were found in the unit test run operation),\
             BLOCKED' (if the maximum number of code review attempts has been reached OR if the maximum number of test runs attempts has been reached)")
     unit_test_file_name: str = Field(description="The unit test file name")
-    unit_test_file_content: str = Field(description="The unit test file content or 'N/A' if status is 'BLOCKED'")
+    unit_test_file_content: str = Field(description="The unit test file content OR 'N/A' if the 'status' is 'BLOCKED'")
     python_file_path: str = Field(description="The Python file path that the unit tests are generated for")
     num_test_run_attempts: UnitTestRunnerAttempts = Field(description="The information of the test run attempts")
     num_code_reviewer_attempts: UnitTestCodeReviewerAttempts = Field(description="The information of the number of code review attempts")
 
+
 class UnitTestGenerationResults(BaseModel):
     """Response containing the unit test generation results for all the python files."""
     unit_test_generation_results: list[UnitTestResult] = Field(description="The list of the unit test generation results for ALL the python files")
+    output_directory: str = Field(description="The output directory path where the unit test files will be created")
+
 
 class UnitTestAnalyzerResult(BaseModel):
     """Response containing the unit test analysis result for a given python file."""
