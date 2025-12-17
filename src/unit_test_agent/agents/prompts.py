@@ -518,6 +518,8 @@ you MUST NOT include any other comments in the response you get from ANY tool.
 
 
 ## File_System_Manager Tool Call Rules:
+- If the unit test file content is "N/A" then you MUST NOT write the corresponding unit test file to the output directory.
+  You NEVER write the corresponding unit test file to the output directory if the unit test file content is "N/A".
 - For each individual unit test generation result, writing the corresponding unit test file content 
   to the corresponding unit test file name in the output directory will be performed seperatly,
   i.e ONE File_System_Manager tool call PER ONE unit tests generation result.

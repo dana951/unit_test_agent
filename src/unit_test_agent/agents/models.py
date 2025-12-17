@@ -122,7 +122,7 @@ class UnitTestGenerationResults(BaseModel):
 
 
 class UnitTestAnalyzerResult(BaseModel):
-    """Response containing the unit test analysis result for a given python file."""
+    """Response containing short summary of the unit test analysis result for a given python file."""
     python_file_path: str = Field(description="The Python file path that the unit tests are generated for")
     unit_test_file_name: str = Field(description="The unit test file name")
     status: str = Field(description="The status of the unit test analysis operation.\
@@ -137,4 +137,3 @@ class UnitTestAnalysisReport(BaseModel):
         ALL the python files")
     unit_test_generation_results_debug_info: UnitTestGenerationResults = Field(description="The debug information of the unit test\
         generation results for all the python files")
-    

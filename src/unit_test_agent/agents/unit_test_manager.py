@@ -1,6 +1,7 @@
 """Unit Test Manager agent that orchestrates unit test generation."""
 
 from textwrap import dedent
+import os
 
 from agents import Agent, Runner, trace, gen_trace_id, handoff, RunContextWrapper
 from agents.handoffs import HandoffInputData
@@ -41,14 +42,17 @@ class UnitTestManager:
     def __init__(self):
         """Initialize the manager with specialized agents and tools."""
         self.logger = get_logger(__name__)
-        self.handoff_message_data = dict[str, Any]()  
+        self.handoff_message_data = dict[str, Any]()
+        self.model = os.getenv("MODEL_UNIT_TEST_GENERATOR")
+        self.model_unit_test_evaluator = os.getenv("MODEL_UNIT_TEST_EVALUATOR")
+
         
 
         # 1. Create import path agent and convert to tool
         import_path_agent = Agent(
             name="Import Path Resolver",
             instructions=IMPORT_PATH_AGENT_SYSTEM_PROMPT,
-            model="gpt-4o-mini",
+            model=self.model,
             output_type=FileImportList,
             tools=[build_project_structure_tree]
         )
@@ -63,7 +67,7 @@ class UnitTestManager:
         unit_test_runner_agent = Agent(
             name="Unit Test Runner",
             instructions=UNIT_TEST_RUNNER_AGENT_SYSTEM_PROMPT,
-            model="gpt-4o-mini",
+            model=self.model,
             tools=[is_test_run_max_attempts_reached, run_unit_test],
             output_type=UnitTestRunnerReport
         )
@@ -76,7 +80,7 @@ class UnitTestManager:
         unit_test_code_reviewer_agent = Agent(
             name="Unit Test Code Reviewer",
             instructions=UNIT_TEST_CODE_REVIEWER_AGENT_SYSTEM_PROMPT,
-            model="gpt-4o-mini",
+            model=self.model_unit_test_evaluator,
             tools=[is_code_review_max_attempts_reached],
             output_type=UnitTestCodeReviewerReport
         )
@@ -90,7 +94,7 @@ class UnitTestManager:
         unit_test_agent = Agent(
             name="Unit Test Generator",
             instructions=UNIT_TEST_AGENT_SYSTEM_PROMPT,
-            model="gpt-4o-mini",
+            model=self.model,
             tools=[unit_test_code_reviewer_tool, unit_test_runner_tool],
             output_type=UnitTestResult
         )
@@ -106,7 +110,7 @@ class UnitTestManager:
         file_system_agent = Agent(
             name="File System Manager",
             instructions=FILE_SYSTEM_AGENT_SYSTEM_PROMPT,
-            model="gpt-4o-mini",
+            model=self.model,
             output_type=FileSystemResult,
             tools=[is_directory_exists,\
                     create_directory,\
@@ -122,7 +126,7 @@ class UnitTestManager:
         unit_test_analyzer_agent = Agent(
             name="Unit Test Analyzer",
             instructions=UNIT_TEST_ANALYZER_AGENT_SYSTEM_PROMPT,
-            model="gpt-4o-mini",
+            model=self.model,
             tools=[file_system_tool],
             handoff_description="After the unit test generation process is complete for all the python files,\
                  the Unit Test Analyzer analyzes the unit test results for ALL the python files and save the unit test files\
@@ -135,7 +139,7 @@ class UnitTestManager:
         self._manager_agent = Agent(
             name="Unit Test Manager",
             instructions=MANAGER_AGENT_SYSTEM_PROMPT,
-            model="gpt-4o-mini",
+            model=self.model,
             tools=[create_docker_image, read_file_content, remove_docker_image, import_path_tool, unit_test_tool],
             handoffs=[handoff(agent=unit_test_analyzer_agent,\
                               input_type=UnitTestGenerationResults,\

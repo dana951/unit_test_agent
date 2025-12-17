@@ -1,12 +1,16 @@
 import asyncio
+import html
 import json
-import gradio as gr
 from pathlib import Path
 from typing import List
 
+import gradio as gr
+
+from .agents.models import UnitTestAnalysisReport
 from .workflow import Workflow
 from .utils import build_project_tree
 from .logger import get_logger
+
 
 
 class UnitTestUI:
@@ -337,33 +341,121 @@ class UnitTestUI:
         self.logger.debug(f"folders: {folders}")
         
         return files
-    
-    def _workflow_report(self, files: List[str], results: dict) -> str:
+
+
+    def _workflow_report(self, results: UnitTestAnalysisReport) -> str:
         """
-        Format workflow results into a readable report.
+        Format workflow results into a tabular report.
         
         Args:
-            files: List of file paths that were processed
-            results: Dictionary mapping file paths to their results
+            results: UnitTestAnalysisReport containing the results
         
         Returns:
-            Formatted result string
+            Formatted HTML table string
         """
-        # result = f"✅ Generated unit tests for {len(files)} file(s):\n\n"
-        # for file_path, file_result in results.items():
-        #     if file_result.get("status") == "success":
-        #         import_path = file_result.get("import_path", "unknown")
-        #         result += f"📄 {Path(file_path).name}\n"
-        #         result += f"   Import path: {import_path}\n"
-        #         result += f"   Status: ✅ Success\n\n"
-        #     else:
-        #         error = file_result.get("error", "Unknown error")
-        #         result += f"📄 {Path(file_path).name}\n"
-        #         result += f"   Status: ❌ Error: {error}\n\n"
+        # Extract data from debug info results
+        debug_results = results.unit_test_generation_results_debug_info.unit_test_generation_results
         
-        # return result
-        return "Dana --> ToDo: Implement the workflow report"
-    
+        # Log summary
+        self.logger.info("=" * 80)
+        self.logger.info("🤖 UNIT TEST GENERATION RESULTS REPORT")
+        self.logger.info("=" * 80)
+        self.logger.info(f"Total files processed: {len(debug_results)}")
+        
+        if not debug_results:
+            self.logger.warning("No results to display in report.")
+            return "<div style='padding: 20px; color: #8b949e;'>No results to display.</div>"
+        
+        # Build HTML table
+        html_content = """
+        <div style="padding: 20px; font-family: 'SF Mono', 'Fira Code', 'Consolas', monospace;">
+            <h2 style="color: #58a6ff; margin-bottom: 20px; font-size: 1.5rem;">🤖 Unit Test Generation Results</h2>
+            <table style="width: 100%; border-collapse: collapse; background: #161b22; border-radius: 8px; overflow: hidden; border: 1px solid #30363d;">
+                <thead>
+                    <tr style="background: #21262d;">
+                        <th style="padding: 12px 16px; text-align: left; color: #58a6ff; font-weight: 600; border-bottom: 2px solid #30363d;">Python File</th>
+                        <th style="padding: 12px 16px; text-align: left; color: #58a6ff; font-weight: 600; border-bottom: 2px solid #30363d;">Status</th>
+                        <th style="padding: 12px 16px; text-align: left; color: #58a6ff; font-weight: 600; border-bottom: 2px solid #30363d;">Test File</th>
+                        <th style="padding: 12px 16px; text-align: center; color: #58a6ff; font-weight: 600; border-bottom: 2px solid #30363d;">Test Run Attempts</th>
+                        <th style="padding: 12px 16px; text-align: center; color: #58a6ff; font-weight: 600; border-bottom: 2px solid #30363d;">Code Review Attempts</th>
+                    </tr>
+                </thead>
+                <tbody>
+        """
+        
+        for idx, result in enumerate(debug_results):
+            # Determine status color
+            status_lower = result.status.lower()
+            if status_lower == 'success':
+                status_color = "#7ee787"
+                status_icon = "✅"
+            elif status_lower == 'blocked':
+                status_color = "#f85149"
+                status_icon = "🚫"
+            else:
+                status_color = "#ffa657"
+                status_icon = "⚠️"
+            
+            # Format file paths (truncate if too long and escape HTML)
+            python_file = html.escape(result.python_file_path)
+            if len(python_file) > 50:
+                python_file = "..." + python_file[-47:]
+            
+            test_file = html.escape(result.unit_test_file_name) if result.unit_test_file_name else "N/A"
+            if len(test_file) > 40:
+                test_file = "..." + test_file[-37:]
+            
+            # Escape status as well
+            status_display = html.escape(result.status.upper())
+            
+            # Format attempts
+            test_attempts = f"{result.num_test_run_attempts.num_test_run_attempts}/{result.num_test_run_attempts.max_allowed_test_run_attempts}"
+            review_attempts = f"{result.num_code_reviewer_attempts.num_code_review_attempts}/{result.num_code_reviewer_attempts.max_allowed_code_review_attempts}"
+            
+            # Row background alternation
+            row_bg = "#161b22" if idx % 2 == 0 else "#0d1117"
+            
+            html_content += f"""
+                    <tr style="background: {row_bg}; border-bottom: 1px solid #30363d;">
+                        <td style="padding: 12px 16px; color: #79c0ff; word-break: break-word; max-width: 300px;">{python_file}</td>
+                        <td style="padding: 12px 16px; color: {status_color}; font-weight: 500;">{status_icon} {status_display}</td>
+                        <td style="padding: 12px 16px; color: #c9d1d9; word-break: break-word; max-width: 250px;">{test_file}</td>
+                        <td style="padding: 12px 16px; text-align: center; color: #c9d1d9;">{html.escape(test_attempts)}</td>
+                        <td style="padding: 12px 16px; text-align: center; color: #c9d1d9;">{html.escape(review_attempts)}</td>
+                    </tr>
+            """
+            
+            # Log each result with detailed information
+            self.logger.info("-" * 80)
+            self.logger.info(f"Result #{idx + 1}/{len(debug_results)}")
+            self.logger.info(f"  📄 Python File Path: {result.python_file_path}")
+            self.logger.info(f"  📝 Status: {result.status.upper()}")
+            self.logger.info(f"  🧪 Unit Test File Name: {result.unit_test_file_name if result.unit_test_file_name else 'N/A'}")
+            self.logger.info(f"  🔄 Test Run Attempts: {test_attempts}")
+            self.logger.info(f"  👁️  Code Review Attempts: {review_attempts}")
+        
+        html_content += """
+                </tbody>
+            </table>
+        </div>
+        """
+        
+        # Log summary statistics
+        success_count = sum(1 for r in debug_results if r.status.lower() == 'success')
+        blocked_count = sum(1 for r in debug_results if r.status.lower() == 'blocked')
+        other_count = len(debug_results) - success_count - blocked_count
+        
+        self.logger.info("-" * 80)
+        self.logger.info("📈 SUMMARY STATISTICS")
+        self.logger.info(f"  ✅ Success: {success_count}")
+        self.logger.info(f"  🚫 Blocked: {blocked_count}")
+        if other_count > 0:
+            self.logger.info(f"  ⚠️  Other: {other_count}")
+        self.logger.info("=" * 80)
+        
+        return html_content
+
+
     def workflow_start(self, selected_files: str) -> str:
         """
         Start the workflow for selected files.
@@ -392,7 +484,8 @@ class UnitTestUI:
             ))
             
             # Format and return results
-            return self._workflow_report(files, results)
+            report_html = self._workflow_report(results)
+            return report_html
         except Exception as e:
             error_msg = f"❌ Error running workflow: {str(e)}"
             self.logger.error(error_msg, exc_info=True)
@@ -422,12 +515,10 @@ class UnitTestUI:
                 size="lg"
             )
             
-            # Output area to show selected files
-            output_box = gr.Textbox(
-                label="Selected Files",
-                lines=10,
-                interactive=False,
-                placeholder="Click 'Generate Unit Tests' to see selected files..."
+            # Output area to show results
+            output_box = gr.HTML(
+                label="Unit Test Generation Results",
+                value="<div style='padding: 20px; color: #8b949e;'>Click 'Generate Unit Tests' to see results...</div>"
             )
             
             # Use dummy_input as input, JS will override its value

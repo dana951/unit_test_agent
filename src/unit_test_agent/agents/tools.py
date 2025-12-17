@@ -5,6 +5,7 @@ from textwrap import dedent
 from pathlib import Path
 import subprocess
 import json
+import os
 
 from ..utils import (build_project_tree,
                     get_run_test_result,
@@ -12,11 +13,13 @@ from ..utils import (build_project_tree,
                     commit_docker_container,
                     remove_docker_container)
 from ..logger import get_logger
-
+from .memory import (code_review_max_attempts,
+                    test_run_max_attempts,
+                    MAX_ALLOWED_CODE_REVIEW_ATTEMPTS,
+                    MAX_ALLOWED_TEST_RUN_ATTEMPTS)
 logger = get_logger(__name__)
 
 
-code_review_tool_state = {}
 
 @function_tool
 def read_file_content(file_path: str) -> dict[str, str]:
@@ -88,7 +91,7 @@ def create_directory(directory_path: str) -> dict[str, str]:
     logger.info(f"[CREATE_DIRECTORY TOOL] Creating directory {directory_path}")
 
     try:
-        Path(directory_path).mkdir(parents=True, exist_ok=True)
+        Path(directory_path).mkdir(parents=False, exist_ok=True)
         logger.info(f"[CREATE_DIRECTORY TOOL] Directory {directory_path} created successfully")
         message = f"Directory {directory_path} created successfully"
         status = "success"
@@ -115,17 +118,12 @@ def is_file_in_directory(file_path: str, directory_path: str) -> dict[str, bool]
 
 
 
-code_review_max_attempts = {}
-test_run_max_attempts = {}
-
-
 @function_tool
 def is_code_review_max_attempts_reached(unit_test_file_name: str) -> dict[str, str | int | bool]:
     """
     Check if the maximum number of code review attempts has been reached.
     """
-    global code_review_max_attempts
-    max_allowed_code_review_attempts = 2
+    max_allowed_code_review_attempts = os.getenv("MAX_ALLOWED_CODE_REVIEW_ATTEMPTS", MAX_ALLOWED_CODE_REVIEW_ATTEMPTS)
     num_code_review_attempts = code_review_max_attempts.setdefault(unit_test_file_name, 0) + 1
     code_review_max_attempts[unit_test_file_name] = num_code_review_attempts
     if num_code_review_attempts > max_allowed_code_review_attempts:
@@ -148,8 +146,7 @@ def is_test_run_max_attempts_reached(unit_test_file_name: str) -> dict[str, str 
     """
     Check if the maximum number of test runs attempts has been reached.
     """
-    global test_run_max_attempts
-    max_allowed_test_run_attempts = 2
+    max_allowed_test_run_attempts = os.getenv("MAX_ALLOWED_TEST_RUN_ATTEMPTS", MAX_ALLOWED_TEST_RUN_ATTEMPTS)
     num_test_run_attempts = test_run_max_attempts.setdefault(unit_test_file_name, 0) + 1
     test_run_max_attempts[unit_test_file_name] = num_test_run_attempts
     if num_test_run_attempts > max_allowed_test_run_attempts:
@@ -272,23 +269,6 @@ def run_unit_test(unit_test_file_name: str, unit_test_file_content: str, image_i
             stderr=None,
             is_unexpected_error=True
         )
-
-
-
-@function_tool
-def get_code_review_attempts(test_file_name: str) -> dict[str, str]:
-    """
-    Get the number of attempts to code review a given test file.
-
-    Args:
-        test_file_name: Name of the test file
-    """
-    number_of_attempts = code_review_tool_state.setdefault(test_file_name, 0) + 1
-    logger.info(f"[CODE REVIEW TOOL] Number of code review attempts for test file {test_file_name} is {number_of_attempts}")
-
-    return {"code_review_attempts": code_review_tool_state.get(test_file_name, 0)}
-
-
 
 
 @function_tool
