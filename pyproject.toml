@@ -8,7 +8,7 @@ version = "0.0.0"
 description = "A Unit Test AI Agent package"
 readme = "README.md"
 requires-python = ">=3.8"
-authors = [ { name = "Your Name", email = "you@example.com" } ]
+authors = [ { name = "Dana Re", email = "danare@example.com" } ]
 license = { text = "MIT" }
 dependencies = [
 	"click>=8.3.1",

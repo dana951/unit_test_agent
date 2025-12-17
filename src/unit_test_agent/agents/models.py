@@ -20,6 +20,7 @@ class FileSystemResult(BaseModel):
     test_file_name: str = Field(description="The test file name")
     status: str = Field(description="The status of the file system operation")
 
+
 class DockerContainerResult(BaseModel):
     """Response containing the message, status, container id, and container name of the docker container operation."""
     message: str = Field(description="The message of the docker container operation")
@@ -40,6 +41,7 @@ class FailedUnitTestReport(BaseModel):
     failed_tests_total_number: int = Field(description="The total number of the FAILED tests.")
     failed_tests: List[FailedTest] = Field(description="This is a list failed tests")
 
+
 class UnitTestRunnerDebugInfo(BaseModel):
     """Response containing the debug information of the unit test run operation."""
     message: str = Field(description="The message of the unit test run operation")
@@ -54,6 +56,7 @@ class CodeReviewTestFunctionDetails(BaseModel):
     test_function_name: str = Field(description="The name of the test function")
     test_function_code_review_issue: str = Field(description="The DETAILED description of the code review issue of the test function")
     
+
 class CodeReviewIssue(BaseModel):
     """Response containing a code review issue of the unit test file."""
     issue_description: str = Field(description="The DETAILED description of the code review issue")
@@ -61,12 +64,14 @@ class CodeReviewIssue(BaseModel):
     'N/A' if the issue DOES NOT related to a specific test function")
     issue_fix_recommendation: str = Field(description="The DETAILED fix recommendation for the code review issue")
 
+
 class UnitTestCodeReviewerAttempts(BaseModel):
     """Response containing the attempts of the unit test code review operation."""
     is_code_review_max_attempts_reached: bool = Field(description="Whether the maximum number of code review attempts has been reached")
     num_code_review_attempts: int = Field(description="The number of code review attempts")
     max_allowed_code_review_attempts: int = Field(description="The maximum number of code review attempts allowed")
     message: str = Field(description="The message of is_code_review_max_attempts_reached check")
+
 
 class UnitTestCodeReviewerReport(BaseModel):
     """Response containing the code review results of the unit test file."""
@@ -83,6 +88,7 @@ class UnitTestRunnerAttempts(BaseModel):
     num_test_run_attempts: int = Field(description="The number of test run attempts")
     max_allowed_test_run_attempts: int = Field(description="The maximum number of test runs allowed")
     message: str = Field(description="The message of the is_test_run_max_attempts_reached check")
+
 
 class UnitTestRunnerReport(BaseModel):
     """Response containing the detailed report of the unit test run operation."""

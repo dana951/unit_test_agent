@@ -1,2 +1,2 @@
-"""AI agents module."""
+"""AI Agents Sub Package."""
 
