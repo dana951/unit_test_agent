@@ -12,7 +12,7 @@ import click
 
 from .ui import UnitTestUI
 from .logger import Logger, get_logger
-
+from .utils import verify_env_vars_exist
 
 
 @click.command()
@@ -48,9 +48,10 @@ def cli(project_root: str, verbose: bool, env_file: Optional[str]) -> None:
         env_file_abs = str(Path(env_file).resolve())
         logger.info(f"Loading environment variables from .env file at path: {env_file_abs}")
         load_dotenv(dotenv_path=env_file_abs, override=True)
-    
-    if not os.getenv("MODEL_UNIT_TEST_GENERATOR") or not os.getenv("MODEL_UNIT_TEST_EVALUATOR"):
-        sys.exit("Error: Missing Required Environment Variables (Check README.md for more details)")
+
+    # Verify that the required environment variables exist
+    if not verify_env_vars_exist():
+        sys.exit("Error: Missing Required Environment Variables (Check README.md Or the Log for more details)")
 
     # Convert project_root and output_dir to absolute paths
     root_dir = str(Path(project_root).resolve())

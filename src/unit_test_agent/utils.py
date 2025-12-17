@@ -1,5 +1,6 @@
 from pathlib import Path
 import uuid
+import os
 
 from .logger import get_logger
 
@@ -283,6 +284,33 @@ def commit_docker_container(container_id: str) -> dict[str, str]:
         logger.error(error_msg)
         return {"status": "error", "image_name": None, "image_id": None, "message": error_msg}
 
+
+def verify_env_vars_exist() -> bool:
+    """Verify that the required environment variables exist."""
+
+    unit_test_provider = os.getenv("UNIT_TEST_PROVIDER")
+    code_review_provider = os.getenv("CODE_REVIEW_PROVIDER")
+
+    if not unit_test_provider or not code_review_provider:
+        logger.error(f"Error: Missing Required Environment Variables: UNIT_TEST_PROVIDER and/or CODE_REVIEW_PROVIDER")
+        return False
+
+    for provider in [unit_test_provider, code_review_provider]:
+        provider_upper = provider.upper()
+        model = os.getenv(f"{provider_upper}_MODEL")
+        if not model:
+            logger.error(f"Error: Missing Required Environment Variable: {provider_upper}_MODEL")
+            return False
+        base_url = os.getenv(f"{provider_upper}_BASE_URL")
+        api_key = os.getenv(f"{provider_upper}_API_KEY")
+        if not api_key:
+            logger.error(f"Error: Missing Required Environment Variable: {provider_upper}_API_KEY")
+            return False
+        # For OpenAi Provider we don't need base_url
+        if not base_url and not provider.lower() == "openai":
+            logger.error(f"Error: Missing Required Environment Variable: {provider_upper}_BASE_URL")
+            return False
+    return True
 
 def remove_docker_container(container_id: str) -> dict[str, str]:
     """
