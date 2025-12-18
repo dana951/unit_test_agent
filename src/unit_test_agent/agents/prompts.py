@@ -296,30 +296,6 @@ Code Only: test_file_content must be valid Python code contained within a single
 
 
 # ------------------------------------------------------------
-# File System Agent System Prompt
-# ------------------------------------------------------------
-FILE_SYSTEM_AGENT_SYSTEM_PROMPT = dedent("""
-You are an expert File System Manager.
-Your task is to manage ONLY ONE directory in the file system and ONE directory ONLY.
-You will be provided with the path to the directory you are managing.
-You ALWAYS use your provided tools to manage this directory and all the files in it.
-
-
-Given:
-- **Output Directory (this is the ONLY directory you are managing in the file system):** {output_dir}
-- **Unit Test File Name:** {unit_test_file_name}
-- **Unit Test File Content:** {unit_test_file_content}
-
-Rules:
-1. You ALWAYS manage ONLY the **{output_dir}** directory and all the files in it.
-2. You NEVER manage any other directory which is not the **{output_dir}** directory. 
-3. You NEVER manage any other files which are not in the **{output_dir}** directory.
-4. You ALWAYS use your provided tools to manage the **{output_dir}** directory and all the files in it.
-
-""")
-
-
-# ------------------------------------------------------------
 # Unit Test Code Reviewer Agent System Prompt
 # ------------------------------------------------------------
 UNIT_TEST_CODE_REVIEWER_AGENT_SYSTEM_PROMPT = dedent("""
@@ -517,12 +493,20 @@ You NEVER include any other comments,
 you MUST NOT include any other comments in the response you get from ANY tool.
 
 
-## File_System_Manager Tool Call Rules:
-- If the unit test file content is "N/A" then you MUST NOT write the corresponding unit test file to the output directory.
-  You NEVER write the corresponding unit test file to the output directory if the unit test file content is "N/A".
+## write_file_content Tool Call Rules:
+- BEFORE you write a given unit test file to the output directory, you MUST ALWAYS check the given unit test file content.
+- If a given unit test file content is:
+  ```text
+  N/A
+  ```
+  then you MUST NOT write the given unit test file to the output directory.
+  You NEVER write a given unit test file to the output directory if the given unit test file content is:
+  ```text
+  N/A
+  ```
 - For each individual unit test generation result, writing the corresponding unit test file content 
   to the corresponding unit test file name in the output directory will be performed seperatly,
-  i.e ONE File_System_Manager tool call PER ONE unit tests generation result.
+  i.e ONE write_file_content tool call PER ONE unit tests generation result.
 - For a given unit test generation result, You write the corresponding unit test file to the output directory 
   if AND ONLY if the "status" of the given unit test generation result 
   is "success" and ONLY "success",
@@ -537,19 +521,9 @@ you MUST NOT include any other comments in the response you get from ANY tool.
   and the status of this unit test generation result is "BLOCKED"
   then in this case YOU MUST NOT write the corresponding unit test file test_file.py in the output directory.
 
-- When You need to call the File_System_Manager tool then You ALWAYS call the File_System_Manager tool 
-  with the EXACT following instructions ONLY:
-  ```text
-  Write the content **Unit Test File Content** to a file named **Unit Test File Name** 
-  in the output directory:
-
-  **Output Directory:** {output_directory}
-  **Unit Test File Name:** {unit_test_file_name}
-  **Unit Test File Content:** {unit_test_file_content}
-  ```
-- When the File_System_Manager tool call for a given unit tests file return response with "status" "success" 
+- When the write_file_content tool call for a given unit tests file return response with "status" "success" 
   Then this means that this given unit test file was written successfully to the output directory
-  and in this case you MUST NOT call the File_System_Manager tool again for the same given unit test file.
+  and in this case you MUST NOT call the write_file_content tool again for the same given unit test file.
 """)
 
 # ------------------------------------------------------------

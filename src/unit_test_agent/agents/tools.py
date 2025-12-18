@@ -13,12 +13,11 @@ from ..utils import (build_project_tree,
                     commit_docker_container,
                     remove_docker_container)
 from ..logger import get_logger
-from .memory import (code_review_max_attempts,
-                    test_run_max_attempts,
-                    MAX_ALLOWED_CODE_REVIEW_ATTEMPTS,
-                    MAX_ALLOWED_TEST_RUN_ATTEMPTS)
+from .memory import (code_review_max_attempts_dict,
+                    test_run_max_attempts_dict,
+                    max_code_review_attempts,
+                    max_test_run_attempts)
 logger = get_logger(__name__)
-
 
 
 @function_tool
@@ -47,6 +46,7 @@ def read_file_content(file_path: str) -> dict[str, str]:
         return {"file_content": "",
                 "file_path": file_path} # empty string means file content cannot be read
 
+
 @function_tool
 def write_file_content(file_path: str, file_content: str) -> None:
     """
@@ -56,6 +56,16 @@ def write_file_content(file_path: str, file_content: str) -> None:
         file_path: Path to the file
         file_content: Content to write to the file
     """
+    # ToDo - To save tools call to check if output_dir exist and if not create it,
+    # Currently put this logic here
+    output_dir = Path(file_path).parent.resolve()
+    if not output_dir.exists():
+        try:
+            output_dir.mkdir(parents=False, exist_ok=True)
+        except OSError as e:
+            logger.error(f"Error creating output directory {output_dir}: {e}")
+            return {"message": f"Error: Failed to write file content to {file_path}", "status": "error"}
+
     logger.info(f"[WRITE_FILE_CONTENT TOOL] Writing file content to {file_path}")
     logger.info(f"[WRITE_FILE_CONTENT TOOL] File content:\n\n{file_content}\n\n")
 
@@ -67,65 +77,13 @@ def write_file_content(file_path: str, file_content: str) -> None:
 
 
 @function_tool
-def is_directory_exists(directory_path: str) -> dict[str, bool]:
-    """
-    Check if a directory exists.
-
-    Args:
-        directory_path: Path to the directory
-    """
-    logger.info(f"[IS_DIRECTORY_EXISTS TOOL] Checking if directory {directory_path} exists")
-    is_directory_exists = Path(directory_path).exists()
-    logger.info(f"[IS_DIRECTORY_EXISTS TOOL] Directory {directory_path} {'EXISTS' if is_directory_exists else 'DOES NOT EXIST'}")
-
-
-@function_tool
-def create_directory(directory_path: str) -> dict[str, str]:
-    """
-    Create a directory.
-
-    Args:
-        directory_path: Path to the directory
-    """
-
-    logger.info(f"[CREATE_DIRECTORY TOOL] Creating directory {directory_path}")
-
-    try:
-        Path(directory_path).mkdir(parents=False, exist_ok=True)
-        logger.info(f"[CREATE_DIRECTORY TOOL] Directory {directory_path} created successfully")
-        message = f"Directory {directory_path} created successfully"
-        status = "success"
-    except OSError as e:
-        logger.error(f"[CREATE_DIRECTORY TOOL] Error creating directory {directory_path}: {e}")
-        message = f"Error creating directory {directory_path}: {e}"
-        status = "error"
-    return {"message": message, "status": status}
-
-
-@function_tool
-def is_file_in_directory(file_path: str, directory_path: str) -> dict[str, bool]:
-    """
-    Check if a file resides in a directory.
-
-    Args:
-        file_path: Path to the file
-        directory_path: Path to the directory
-    """
-    logger.info(f"[IS_FILE_IN_DIRECTORY TOOL] Checking if file {file_path} is in directory {directory_path}")
-    is_file_in_directory = Path(file_path).parent.resolve() == Path(directory_path).resolve()
-    logger.info(f"[IS_FILE_IN_DIRECTORY TOOL] File {file_path} is {'IN' if is_file_in_directory else 'NOT IN'} directory {directory_path}")
-    return {"is_file_in_directory": is_file_in_directory}
-
-
-
-@function_tool
 def is_code_review_max_attempts_reached(unit_test_file_name: str) -> dict[str, str | int | bool]:
     """
     Check if the maximum number of code review attempts has been reached.
     """
-    max_allowed_code_review_attempts = os.getenv("MAX_ALLOWED_CODE_REVIEW_ATTEMPTS", MAX_ALLOWED_CODE_REVIEW_ATTEMPTS)
-    num_code_review_attempts = code_review_max_attempts.setdefault(unit_test_file_name, 0) + 1
-    code_review_max_attempts[unit_test_file_name] = num_code_review_attempts
+    max_allowed_code_review_attempts = int(os.getenv("MAX_ALLOWED_CODE_REVIEW_ATTEMPTS", max_code_review_attempts))
+    num_code_review_attempts = code_review_max_attempts_dict.setdefault(unit_test_file_name, 0) + 1
+    code_review_max_attempts_dict[unit_test_file_name] = num_code_review_attempts
     if num_code_review_attempts > max_allowed_code_review_attempts:
         res = {"is_code_review_max_attempts_reached": True, "num_code_review_attempts": num_code_review_attempts, 
         "max_allowed_code_review_attempts": max_allowed_code_review_attempts,
@@ -146,9 +104,9 @@ def is_test_run_max_attempts_reached(unit_test_file_name: str) -> dict[str, str 
     """
     Check if the maximum number of test runs attempts has been reached.
     """
-    max_allowed_test_run_attempts = os.getenv("MAX_ALLOWED_TEST_RUN_ATTEMPTS", MAX_ALLOWED_TEST_RUN_ATTEMPTS)
-    num_test_run_attempts = test_run_max_attempts.setdefault(unit_test_file_name, 0) + 1
-    test_run_max_attempts[unit_test_file_name] = num_test_run_attempts
+    max_allowed_test_run_attempts = int(os.getenv("MAX_ALLOWED_TEST_RUN_ATTEMPTS", max_test_run_attempts))
+    num_test_run_attempts = test_run_max_attempts_dict.setdefault(unit_test_file_name, 0) + 1
+    test_run_max_attempts_dict[unit_test_file_name] = num_test_run_attempts
     if num_test_run_attempts > max_allowed_test_run_attempts:
         res = {"is_test_run_max_attempts_reached": True, "num_test_run_attempts": num_test_run_attempts, 
         "max_allowed_test_run_attempts": max_allowed_test_run_attempts,
@@ -207,6 +165,8 @@ def run_unit_test(unit_test_file_name: str, unit_test_file_content: str, image_i
     docker_cmd = [
         "docker", "run",
         "--rm",  # Automatically remove container when it exits
+        "--network",
+        "none",
         image_id,
         "sh", "-c", run_command
     ]

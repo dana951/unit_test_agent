@@ -12,21 +12,17 @@ from .prompts import (
     MANAGER_AGENT_SYSTEM_PROMPT,
     IMPORT_PATH_AGENT_SYSTEM_PROMPT,
     UNIT_TEST_AGENT_SYSTEM_PROMPT,
-    FILE_SYSTEM_AGENT_SYSTEM_PROMPT,
     UNIT_TEST_ANALYZER_AGENT_SYSTEM_PROMPT,
     UNIT_TEST_CODE_REVIEWER_AGENT_SYSTEM_PROMPT,
     UNIT_TEST_RUNNER_AGENT_SYSTEM_PROMPT
 )
 from .models import (FileImportList,
                      UnitTestResult,
-                     FileSystemResult,
                      UnitTestRunnerReport,
                      UnitTestGenerationResults,
                      UnitTestAnalysisReport,
                      UnitTestCodeReviewerReport)
 from .tools import (build_project_structure_tree, 
-                    is_directory_exists,
-                    create_directory,
                     read_file_content,
                     write_file_content,
                     run_unit_test,
@@ -61,8 +57,7 @@ class UnitTestManager:
                 tool_name="Import_Path_Resolver", \
                 tool_description="Get ALL the python files to generate unit tests for and For Each python file path determine\
                      the import path to use in the corresponding unit test file")
-        
-        
+
         # 2. Create unit test runner agent and convert to tool
         unit_test_runner_agent = Agent(
             name="Unit Test Runner",
@@ -106,36 +101,19 @@ class UnitTestManager:
                      and in case failures are detected in the generated unit tests run results,\
                      then FIXES the failed generated unit tests")
 
-        # 5. Create file system manager agent and convert to tool
-        file_system_agent = Agent(
-            name="File System Manager",
-            instructions=FILE_SYSTEM_AGENT_SYSTEM_PROMPT,
-            model=self.model_unit_test,
-            output_type=FileSystemResult,
-            tools=[is_directory_exists,\
-                    create_directory,\
-                    write_file_content]
-        )
-
-        file_system_tool = \
-            file_system_agent.as_tool(\
-                tool_name="File_System_Manager", \
-                tool_description="Manages the Output Directory (where test files will be created)")
-
-        # 6. Create unit test analyzer agent and Use as handoff agent
+        # 5. Create unit test analyzer agent and Use as handoff agent
         unit_test_analyzer_agent = Agent(
             name="Unit Test Analyzer",
             instructions=UNIT_TEST_ANALYZER_AGENT_SYSTEM_PROMPT,
             model=self.model_unit_test,
-            tools=[file_system_tool],
+            tools=[write_file_content],
             handoff_description="After the unit test generation process is complete for all the python files,\
                  the Unit Test Analyzer analyzes the unit test results for ALL the python files and save the unit test files\
                  to the output directory if unit test files were generated successfully",
             output_type=UnitTestAnalysisReport
         )
 
-        
-        # 7. Create unit test manager agent with agent tools and handoff agent
+        # 6. Create unit test manager agent with agent tools and handoff agent
         self._manager_agent = Agent(
             name="Unit Test Manager",
             instructions=MANAGER_AGENT_SYSTEM_PROMPT,
@@ -230,7 +208,6 @@ class UnitTestManager:
         ]
 
         self.logger.info(f"new history to send to the hanoff Analyzer agent:\n\n {history}")
-       
        
 
         return HandoffInputData(

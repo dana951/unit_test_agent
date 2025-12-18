@@ -15,12 +15,6 @@ class FileImportList(BaseModel):
     file_imports: List[FileImport] = Field(description="List of file import mappings")
 
 
-class FileSystemResult(BaseModel):
-    """Response containing the test file name and the status of the file system operation."""
-    test_file_name: str = Field(description="The test file name")
-    status: str = Field(description="The status of the file system operation")
-
-
 class DockerContainerResult(BaseModel):
     """Response containing the message, status, container id, and container name of the docker container operation."""
     message: str = Field(description="The message of the docker container operation")
