@@ -2,6 +2,8 @@
 
 An intelligent AI-powered workflow for automatically generating, reviewing, and validating unit tests for Python projects using the pytest framework.
 
+> **Note**: This workflow is designed and tested for modern Python project structures with `pyproject.toml` configuration.
+
 ## Overview
 
 The **Unit Test AI Agent** is a sophisticated multi-agent system that orchestrates the complete unit test generation lifecycle. It leverages specialized AI agents working in concert to produce high-quality, production-ready unit tests with comprehensive code coverage, proper mocking, and adherence to pytest best practices.
@@ -11,8 +13,8 @@ The **Unit Test AI Agent** is a sophisticated multi-agent system that orchestrat
 - 🤖 **Multi-Agent Architecture**: Specialized agents for import resolution, test generation, code review, and test execution
 - 🔄 **Iterative Improvement**: Automatic fixing of failed tests through code review and test execution feedback loops
 - 🐳 **Docker-Based Execution**: Isolated test execution environment ensuring reproducibility
-- 📊 **Comprehensive Coverage**: Generates tests targeting 100% code coverage
-- 🎯 **Smart Mocking**: Intelligent use of pytest-mock for proper dependency isolation
+- 🎯 **Comprehensive Coverage**: Generates tests targeting 100% code coverage
+- 🧪 **Smart Mocking**: Intelligent use of pytest-mock for proper dependency isolation
 - 🖥️ **Interactive UI**: Gradio-based web interface for easy file selection and workflow execution
 - 📈 **Detailed Reporting**: Complete analysis reports with attempt tracking and status monitoring
 
@@ -81,11 +83,16 @@ sequenceDiagram
     Manager->>Docker: Create Docker Image (Setup)
     Docker-->>Manager: Image ID
     
-    Manager->>IPR: Resolve Import Paths
+    Manager->>IPR: Resolve Python Import Paths
     IPR-->>Manager: Import Paths
     
+    par Parallel Execution for Multiple Files
+        Manager->>UTG: Generate Unit Tests (File 1)
+        Manager->>UTG: Generate Unit Tests (File 2)
+        Manager->>UTG: Generate Unit Tests (File N)
+    end
+    
     loop For Each Python File
-        Manager->>UTG: Generate Unit Tests
         UTG->>UTG: Design & Generate Tests
         
         loop Code Review Loop
@@ -150,7 +157,7 @@ graph LR
 
 - Python 3.8+
 - Docker (for test execution)
-- OpenAI API key or compatible LLM provider
+- OpenAI API key or compatible LLM provider (must support OpenAI-compatible responses endpoint)
 
 ### Setup
 
@@ -160,32 +167,50 @@ graph LR
    cd unit_test_agent
    ```
 
-2. **Install the package:**
+2. **Create and activate a virtual environment:**
    ```bash
-   pip install -e .
+   python3 -m venv venv
+   source venv/bin/activate  # On Windows: venv\Scripts\activate
    ```
 
-3. **Configure environment variables:**
+3. **Install the package:**
+   ```bash
+   pip install .
+   ```
+
+4. **Configure environment variables:**
    
-   Create a `.env` file or export the following variables:
+   You can configure environment variables either by:
+   - Creating a `.env` file in your project root
+   - Exporting environment variables in your shell
+   
+   **Note**: If both `.env` file and exported environment variables are present, variables in the `.env` file take precedence (override exported variables).
+   
+   Create a `.env` file with the following structure:
    
    ```bash
-   # Required: LLM Provider Configuration
-   UNIT_TEST_PROVIDER=openai  # or your provider name
-   UNIT_TEST_PROVIDER_MODEL=gpt-4  # or your model name
-   UNIT_TEST_PROVIDER_API_KEY=your-api-key
-   # For OpenAI, BASE_URL is not needed
-   # For other providers:
-   # UNIT_TEST_PROVIDER_BASE_URL=https://api.example.com/v1
+   # Unit Test Generation Provider Configuration
+   UNIT_TEST_PROVIDER=openai
+   UNIT_TEST_PROVIDER_MODEL=gpt-4
+   UNIT_TEST_PROVIDER_API_KEY=your-api-key-here
+   # For OpenAI, BASE_URL is not required
    
-   CODE_REVIEW_PROVIDER=openai
-   CODE_REVIEW_PROVIDER_MODEL=gpt-4
-   CODE_REVIEW_PROVIDER_API_KEY=your-api-key
+   # Code Review Provider Configuration (Example: Gemini)
+   CODE_REVIEW_PROVIDER=gemini
+   CODE_REVIEW_PROVIDER_MODEL=gemini-pro
+   CODE_REVIEW_PROVIDER_API_KEY=your-gemini-api-key-here
+   CODE_REVIEW_PROVIDER_BASE_URL=https://generativelanguage.googleapis.com/v1beta
    
    # Optional: Maximum Attempts Configuration
    MAX_ALLOWED_CODE_REVIEW_ATTEMPTS=5
    MAX_ALLOWED_TEST_RUN_ATTEMPTS=3
    ```
+   
+   **Important**: For providers other than OpenAI, you must:
+   - Provide the `BASE_URL` that points to an OpenAI-compatible responses endpoint
+   - Ensure the provider supports OpenAI-compatible API responses
+   
+   The environment variable naming pattern is: `{PROVIDER_NAME}_MODEL`, `{PROVIDER_NAME}_API_KEY`, and `{PROVIDER_NAME}_BASE_URL` (where `PROVIDER_NAME` is the uppercase version of your provider name).
 
 ## Usage
 
@@ -213,7 +238,7 @@ testai --project-root examples/my-project
 ### Workflow Steps
 
 1. **Launch the UI**: The command opens a web interface at `http://127.0.0.1:7860`
-2. **Select Files**: Use the interactive file tree to select Python files for test generation
+2. **Select Files**: Use the interactive file tree to select Python files for test generation. **Note**: Only `.py` files are displayed in the tree, and only folders containing `.py` files are shown.
 3. **Generate Tests**: Click "🚀 Generate Unit Tests" to start the workflow
 4. **Review Results**: View the comprehensive report showing:
    - Test generation status for each file
@@ -227,16 +252,21 @@ testai --project-root examples/my-project
 - **Role**: Central coordinator for the entire workflow
 - **Responsibilities**:
   - Docker image lifecycle management (setup/teardown)
-  - Orchestrating import path resolution
-  - Coordinating test generation for multiple files
+  - Orchestrating Python import path resolution
+  - Coordinating parallel test generation for multiple files (one unit test agent per Python file)
   - Handing off results to the analyzer agent
-- **Tools**: Docker operations, file reading, import path resolver, unit test generator
+- **Tools**: 
+  - Docker operations
+  - File reading
+  - Import path resolver
+  - Unit test generator
+  - Handoff to analyzer agent
 
 ### Import Path Resolver Agent
 - **Role**: Determines correct Python import paths for test files
 - **Responsibilities**:
   - Analyzing project structure
-  - Mapping file paths to import paths
+  - Mapping Python files to their corresponding Python import paths
   - Ensuring test files can correctly import source modules
 - **Tools**: Project structure builder
 
@@ -335,22 +365,46 @@ unit_test_agent/
 
 ### Environment Variables
 
-| Variable | Required | Description |
-|----------|----------|-------------|
-| `UNIT_TEST_PROVIDER` | Yes | LLM provider name (e.g., "openai") |
-| `UNIT_TEST_PROVIDER_MODEL` | Yes | Model identifier |
-| `UNIT_TEST_PROVIDER_API_KEY` | Yes | API key for the provider |
-| `UNIT_TEST_PROVIDER_BASE_URL` | Conditional | Required for non-OpenAI providers |
-| `CODE_REVIEW_PROVIDER` | Yes | LLM provider for code review |
-| `CODE_REVIEW_PROVIDER_MODEL` | Yes | Model identifier for code review |
-| `CODE_REVIEW_PROVIDER_API_KEY` | Yes | API key for code review provider |
-| `CODE_REVIEW_PROVIDER_BASE_URL` | Conditional | Required for non-OpenAI providers |
-| `MAX_ALLOWED_CODE_REVIEW_ATTEMPTS` | No | Max code review iterations (default: 5) |
-| `MAX_ALLOWED_TEST_RUN_ATTEMPTS` | No | Max test run iterations (default: 3) |
+The required environment variables depend on which LLM providers you choose to use. The naming pattern follows: `{PROVIDER_NAME}_MODEL`, `{PROVIDER_NAME}_API_KEY`, and `{PROVIDER_NAME}_BASE_URL` (where `PROVIDER_NAME` is the uppercase version of your provider name).
+
+**Required Variables:**
+- `UNIT_TEST_PROVIDER`: LLM provider name (e.g., "openai", "gemini")
+- `{UNIT_TEST_PROVIDER}_MODEL`: Model identifier for the unit test provider
+- `{UNIT_TEST_PROVIDER}_API_KEY`: API key for the unit test provider
+- `{UNIT_TEST_PROVIDER}_BASE_URL`: Base URL (required for non-OpenAI providers, must support OpenAI-compatible responses endpoint)
+- `CODE_REVIEW_PROVIDER`: LLM provider name for code review
+- `{CODE_REVIEW_PROVIDER}_MODEL`: Model identifier for the code review provider
+- `{CODE_REVIEW_PROVIDER}_API_KEY`: API key for the code review provider
+- `{CODE_REVIEW_PROVIDER}_BASE_URL`: Base URL (required for non-OpenAI providers, must support OpenAI-compatible responses endpoint)
+
+**Optional Variables:**
+- `MAX_ALLOWED_CODE_REVIEW_ATTEMPTS`: Maximum code review iterations (default: 5)
+- `MAX_ALLOWED_TEST_RUN_ATTEMPTS`: Maximum test run iterations (default: 3)
+
+**Example Configuration:**
+
+For OpenAI as both providers:
+```bash
+UNIT_TEST_PROVIDER=openai
+OPENAI_MODEL=gpt-4
+OPENAI_API_KEY=sk-...
+# BASE_URL not required for OpenAI
+CODE_REVIEW_PROVIDER=openai
+OPENAI_MODEL=gpt-4
+OPENAI_API_KEY=sk-...
+```
+
+For Gemini as code review provider:
+```bash
+CODE_REVIEW_PROVIDER=gemini
+GEMINI_MODEL=gemini-pro
+GEMINI_API_KEY=your-gemini-key
+GEMINI_BASE_URL=https://generativelanguage.googleapis.com/v1beta
+```
 
 ## Output
 
-Generated test files are saved to the `tests/` directory in your project root (or the specified output directory). Each test file follows pytest conventions:
+Generated test files are saved to the `tests/` directory in your project root. If the `tests/` directory does not exist, it will be created automatically. Each test file follows pytest conventions:
 
 - File naming: `test_<original_filename>.py`
 - Test class structure with comprehensive test methods
@@ -362,24 +416,12 @@ Generated test files are saved to the `tests/` directory in your project root (o
 
 ### Current Limitations
 
-- Simple in-memory state management for attempt tracking (TODO: migrate to Memory MCP Server)
-- Docker image creation includes a 15-second sleep for container readiness (TODO: implement proper readiness checks)
-- Single-threaded execution (tests generated sequentially)
+- Simple in-memory state management for code review iteration and test run iteration attempt tracking (TODO: migrate to Memory MCP Server)
 
 ### Potential Enhancements
 
-- Parallel test generation for multiple files
-- Integration with Memory MCP Server for persistent state
-- Support for additional test frameworks beyond pytest
-- Custom test template configuration
-- Integration with CI/CD pipelines
-
-## Contributing
-
-Contributions are welcome! Please ensure that:
-- Code follows PEP 8 style guidelines
-- New features include appropriate tests
-- Documentation is updated accordingly
+- Integration with Memory MCP Server for persistent state management
+- Integration with CI/CD pipelines (use CLI interface instead of web UI for automation)
 
 ## License
 
