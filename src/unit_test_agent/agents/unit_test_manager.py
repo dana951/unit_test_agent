@@ -40,8 +40,8 @@ class UnitTestManager:
         """Initialize the manager with specialized agents and tools."""
         self.logger = get_logger(__name__)
         self.handoff_message_data = dict[str, Any]()
-        self.model_unit_test = self._get_model(os.getenv("UNIT_TEST_PROVIDER"))
-        self.model_code_review = self._get_model(os.getenv("CODE_REVIEW_PROVIDER"))
+        self.model_unit_test = self._get_model(os.getenv("UNIT_TEST_LLM_PROVIDER"))
+        self.model_code_review = self._get_model(os.getenv("CODE_REVIEW_LLM_PROVIDER"))
 
 
         # 1. Create import path agent and convert to tool
@@ -220,11 +220,11 @@ class UnitTestManager:
     def _get_model(self, provider_name: str) -> str | OpenAIChatCompletionsModel:
         """Get the corresponding model from the provider."""
 
-        provider_upper = provider_name.upper()
+        provider_upper = provider_name.upper() if provider_name.upper() != 'GOOGLE' else 'GEMINI'
         model = os.getenv(f"{provider_upper}_MODEL")
 
         # OpenAI uses the model string directly
-        if provider_name.lower() == "openai":
+        if provider_upper == "OPENAI":
             return model
 
         # Other providers need base_url and api_key

@@ -16,11 +16,9 @@ from .utils import verify_env_vars_exist
 
 
 @click.command()
-@click.option(
-    "--project-root", "-p",
+@click.argument(
+    "project-root",
     type=click.Path(exists=True, file_okay=False, dir_okay=True, readable=True),
-    required=True,
-    help="Path to the root directory of the project containing Python files to test (relative or absolute)."
 )
 @click.option(
     "--verbose", "-v",
@@ -50,8 +48,9 @@ def cli(project_root: str, verbose: bool, env_file: Optional[str]) -> None:
         load_dotenv(dotenv_path=env_file_abs, override=True)
 
     # Verify that the required environment variables exist
-    if not verify_env_vars_exist():
-        sys.exit("Error: Missing Required Environment Variables (Check README.md Or the Log for more details)")
+    is_env_vars_set, message = verify_env_vars_exist()
+    if not is_env_vars_set:
+        sys.exit(message)
 
     # Convert project_root and output_dir to absolute paths
     root_dir = str(Path(project_root).resolve())
