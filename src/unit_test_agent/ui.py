@@ -27,7 +27,6 @@ class UnitTestUI:
         self.root_dir = root_dir
         self.output_dir = output_dir
         self.logger = get_logger(__name__)
-        self.workflow = Workflow()
     
     def _render_node(self, node: dict, unique_id: str, node_counter: list[int]) -> str:
         """Render a single node in the tree structure as HTML."""
@@ -477,17 +476,14 @@ class UnitTestUI:
         
         # Run async workflow
         try:
-            results = asyncio.run(self.workflow.run_workflow(
-                file_paths=files,
-                root_path=self.root_dir,
-                output_dir=self.output_dir
-            ))
-            
-            # Format and return results
-            report_html = self._workflow_report(results)
-            return report_html
+            with Workflow(root_path=self.root_dir, file_paths=files, output_dir=self.output_dir) as wf:
+                if wf.is_ready:
+                    results = asyncio.run(wf.run_workflow())
+                    report_html = self._workflow_report(results)
+                    return report_html
+                return wf.message
         except Exception as e:
-            error_msg = f"❌ Error running workflow: {str(e)}"
+            error_msg = f"❌ Error running workflow: {str(e)}, Exception type: {type(e).__name__}"
             self.logger.error(error_msg, exc_info=True)
             return error_msg
     
@@ -499,7 +495,6 @@ class UnitTestUI:
             Gradio Blocks interface
         """
         tree = build_project_tree(self.root_dir)
-        # tree = self._build_tree_structure(self.root_dir)
         tree_html = self._generate_tree_html(tree, self.root_dir)
         
         with gr.Blocks() as demo:

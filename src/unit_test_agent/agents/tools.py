@@ -1,23 +1,28 @@
 """Utility functions for AI agents."""
 
-from agents import function_tool
-from textwrap import dedent
-from pathlib import Path
-import subprocess
+
+import base64
 import json
 import os
+import uuid
+from textwrap import dedent
+from pathlib import Path
 
-from ..utils import (build_project_tree,
-                    get_run_test_result,
-                    run_docker_container,
-                    commit_docker_container,
-                    remove_docker_container)
+from agents import function_tool
+from docker.errors import DockerException
+
+from ..utils import build_project_tree
+
 from ..logger import get_logger
 from .memory import (code_review_max_attempts_dict,
                     test_run_max_attempts_dict,
                     max_code_review_attempts,
                     max_test_run_attempts)
+from ..services.docker_client import DockerClient
 logger = get_logger(__name__)
+
+
+WORKING_DIR = "/workspace"
 
 
 @function_tool
@@ -56,8 +61,8 @@ def write_file_content(file_path: str, file_content: str) -> None:
         file_path: Path to the file
         file_content: Content to write to the file
     """
-    # ToDo - To save tools call to check if output_dir exist and if not create it,
-    # Currently put this logic here
+    # ToDo - in order To save tool call to check if output_dir exist and if not create it,
+    # Currently put this logic here (i.e in the write_file_content tool, exist_ok=True)
     output_dir = Path(file_path).parent.resolve()
     if not output_dir.exists():
         try:
@@ -122,11 +127,16 @@ def is_test_run_max_attempts_reached(unit_test_file_name: str) -> dict[str, str 
     return res
   
 
-
 @function_tool
-def run_unit_test(unit_test_file_name: str, unit_test_file_content: str, image_id: str) -> dict[str, str]:
+def run_unit_test(
+    unit_test_file_name: str,
+    unit_test_file_content: str,
+    image_id: str,
+) -> dict[str, str]:
     """
-    Run a unit test file by creating a container from the image, writing the test file, and running pytest.
+    Run a unit test file by creating a container from the provided image id, 
+    create a test file in the container from the the provided test file name
+    with the provided test file content, and run pytest.
 
     Args:
         unit_test_file_name: The name of the unit test file (e.g., "test_example.py")
@@ -139,210 +149,66 @@ def run_unit_test(unit_test_file_name: str, unit_test_file_content: str, image_i
         - unit_test_file_path: The path to the unit test file.
         - returncode: The return code of the unit test run operation.
         - command: The command used to run the unit test file.
-        - stdout: The standard output of the unit test run operation. Here are the pytest unit test run results.
-        - stderr: The standard error of the unit test run operation.
-        - is_unexpected_error: Whether the unit test run operation encountered an unexpected error.
-    """
-    import shlex
-    
-    unit_test_file_path = f"/workspace/{unit_test_file_name}"
-    logger.info(f"[UNIT TEST RUNNER TOOL] Running unit test file {unit_test_file_name} using image {image_id}")
-    
+        - output: The output of the unit test run operation. Here are the pytest unit test run results.
+    """    
+    container_name = f"unit_test_runner_{uuid.uuid4().hex[:8]}"
+    test_file_path = f"{WORKING_DIR}/{unit_test_file_name}"
+
     # Encode file content in base64 to safely pass through command line
-    import base64
     encoded_content = base64.b64encode(unit_test_file_content.encode('utf-8')).decode('ascii')
-    
-    # Command to: decode base64, create file, activate venv, run pytest
+    logs_str = None
+
     run_command = (
-        f"bash -c '"
-        f"cd /workspace && "
         f"echo {encoded_content} | base64 -d > {unit_test_file_name} && "
-        f". .venv/bin/activate && "
-        f"pytest {unit_test_file_name}"
-        f"'"
+        f"uv run pytest {unit_test_file_name}"
     )
-    
-    docker_cmd = [
-        "docker", "run",
-        "--rm",  # Automatically remove container when it exits
-        "--network",
-        "none",
-        image_id,
-        "sh", "-c", run_command
-    ]
-    
-    logger.info(f"[UNIT TEST RUNNER TOOL] Executing: {' '.join(shlex.quote(str(arg)) for arg in docker_cmd)}")
-    
-    try:
-        result = subprocess.run(
-            docker_cmd,
-            capture_output=True,
-            text=True,
-            check=True,
-            encoding='utf-8'
-        )
-        # result object only when all tests pass, no failures are detected
-        success_msg = (
-            f"Successfully running unit test file. "
-            f"args: {result.args}, returncode: {result.returncode}, "
-            f"stdout: {result.stdout}, stderr: {result.stderr}"
-        )
-        logger.info(f"[UNIT TEST RUNNER TOOL] {success_msg}")
-        return get_run_test_result(
-            message=success_msg,
-            status="success",
-            unit_test_file_path=unit_test_file_path,
-            returncode=result.returncode,
-            command=result.args,
-            stdout=result.stdout,
-            stderr=result.stderr,
-            is_unexpected_error=False
-        )
-    except subprocess.CalledProcessError as e:
-        # In case tests run fails exception is raised
-        error_msg = (
-            f"Error running unit test file. "
-            f"returncode: {e.returncode}, cmd: {e.cmd}, "
-            f"stdout: {e.stdout}, stderr: {e.stderr}"
-        )
-        logger.error(f"[UNIT TEST RUNNER TOOL] {error_msg}")
-        return get_run_test_result(
-            message=error_msg,
-            status="error",
-            unit_test_file_path=unit_test_file_path,
-            returncode=e.returncode,
-            command=e.cmd,
-            stdout=e.stdout,
-            stderr=e.stderr,
-            is_unexpected_error=False
-        )
-    except Exception as e:
-        error_msg = f"Unexpected error running unit test file: {e}, error_type: {type(e).__name__}"
-        logger.error(f"[UNIT TEST RUNNER TOOL] {error_msg}")
-        return get_run_test_result(
-            message=error_msg,
-            status="error",
-            unit_test_file_path=unit_test_file_path,
-            returncode=None,
-            command=None,
-            stdout=None,
-            stderr=None,
-            is_unexpected_error=True
-        )
 
+    logger.info(f"[UNIT TEST RUNNER] Running unit test file '{unit_test_file_name}' from image ID:'{image_id}'")
+    logger.info(f"[UNIT TEST RUNNER] Running pytestcommand: {run_command}")
 
-@function_tool
-def create_docker_image(root_path: str) -> dict[str, str]:
-    """
-    Create a Docker image using a Python project root path by:
-    1. Setting up and running a docker container (bind mounted to the python project root path) 
-       and install the python project package (using pyproject.toml), pytest and pytest-mock in virtual environment
-    2. Committing the container to an image
-    3. Removing the container
-    
-    Args:
-        root_path: python project root path (will be bind mounted to the docker container)
-    Returns:
-        A dictionary containing the image_name, image_id, and status.
-    """
-    logger.info(f"[DOCKER TOOL] Creating Docker image from project at {root_path}")
-    
-    container_id = None
-    try:
-        # Step 1: Setup and run container
-        setup_result = run_docker_container(root_path)
-        if setup_result["status"] != "success":
+    with DockerClient() as dc:
+        try:
+            container = dc.run_container(
+                image=image_id,
+                container_name=container_name,
+                command=["sh", "-c", run_command],
+                remove=False,
+                detach=True,
+                working_dir=WORKING_DIR,
+                network_disabled=True
+            )
+
+            # Wait for the container to finish and get the exit code
+            # wait() returns a dict, typically {'StatusCode': <int>}
+            wait_result = container.wait()
+            exit_code = wait_result.get('StatusCode')
+
+            # Get the container logs
+            logs_bytes = container.logs()
+            logs_str = logs_bytes.decode('utf-8')
+
+            dc.remove_container(container.id, force=True)
+            logger.info(f"[UNIT TEST RUNNER] Unit test execution finished with exit code: {exit_code}")
             return {
-                "message": setup_result.get("message", "Failed to set up container"),
-                "status": "error",
-                "image_name": None,
-                "image_id": None
+                "status": "success" if exit_code == 0 else "error",
+                "message": "Unit test execution finished",
+                "unit_test_file_path": test_file_path,
+                "returncode": exit_code,
+                "command": run_command,
+                "output": logs_str
             }
-        container_id = setup_result["container_id"]
-        
-        # Step 2: Commit container to image
-        commit_result = commit_docker_container(container_id)
-        logger.info(f"[DOCKER TOOL] Commit container to image result: {commit_result}")
-        if commit_result["status"] != "success":
-            # Clean up container on commit failure
-            remove_docker_container(container_id)
+
+        except DockerException as e:
+            error_msg = f"Failed to run unit test. Reason:: {str(e)}"
+            logger.error(f"[UNIT TEST RUNNER] {error_msg}")
             return {
-                "message": commit_result.get("message", "Failed to commit container to image"),
                 "status": "error",
-                "image_name": None,
-                "image_id": None
+                "message": error_msg,
+                "unit_test_file_path": test_file_path,
+                "returncode": None,
+                "command": run_command,
+                "output": logs_str if logs_str else ""
             }
-        image_name = commit_result["image_name"]
-        image_id = commit_result["image_id"]
-        
-        # Step 3: Teardown container
-        teardown_result = remove_docker_container(container_id)
-        if teardown_result["status"] != "success":
-            logger.warning(f"[DOCKER TOOL] Failed to remove container {container_id}, but image was created successfully")
-        
-        success_msg = f"Successfully created image {image_name} with pytest, pytest-mock and project package installed in /workspace/.venv"
-        logger.info(f"[DOCKER TOOL] {success_msg}")
-        
-        return {
-            "message": success_msg,
-            "status": "success",
-            "image_name": image_name,
-            "image_id": image_id
-        }
-        
-    except Exception as e:
-        error_msg = f"[Unexpected error creating Docker image: {str(e)}"
-        logger.error(f"[DOCKER TOOL] {error_msg}")
-        
-        # Try to clean up container if it was created
-        if container_id:
-            try:
-                remove_docker_container(container_id)
-            except:
-                pass
-        
-        return {
-            "message": error_msg,
-            "status": "error",
-            "image_name": None,
-            "image_id": None
-        }
-
-@function_tool
-def remove_docker_image(image_id: str) -> dict[str, str]:
-    """
-    Remove a Docker image.
-
-    Args:
-        image_id: The ID of the Docker image to remove
-    Returns:
-        A dictionary containing the status and message.
-    """
-    logger.info(f"[DOCKER TOOL] Removing Docker image {image_id}")
-
-    try:
-        remove_cmd = ["docker", "rmi", image_id]
-        result = subprocess.run(
-            remove_cmd,
-            capture_output=True,
-            text=True,
-            check=True,
-            encoding='utf-8'
-        )
-        success_msg = f"Successfully removed Docker image {image_id},\
-            returncode: {result.returncode},\
-            stdout: {result.stdout},\
-            stderr: {result.stderr}"
-        logger.info(f"[DOCKER TOOL] {success_msg}")
-        return {"status": "success", "message": success_msg}
-    except subprocess.CalledProcessError as e:
-        error_msg = f"[Error removing Docker image. Error: {str(e)}, error_type: {type(e).__name__}"
-        logger.error(f"[DOCKER TOOL] {error_msg}")
-        return {"status": "error", "message": error_msg}
-    except Exception as e:
-        error_msg = f"[Unexpected error removing Docker image. Error: {str(e)}, error_type: {type(e).__name__}"
-        logger.error(f"[DOCKER TOOL] {error_msg}")
-        return {"status": "error", "message": error_msg}
 
 
 # make utility function a function tool
