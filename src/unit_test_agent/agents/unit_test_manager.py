@@ -26,8 +26,6 @@ from .tools import (build_project_structure_tree,
                     read_file_content,
                     write_file_content,
                     run_unit_test,
-                    create_docker_image,
-                    remove_docker_image,
                     is_test_run_max_attempts_reached,
                     is_code_review_max_attempts_reached)
 from ..logger import get_logger
@@ -118,7 +116,7 @@ class UnitTestManager:
             name="Unit Test Manager",
             instructions=MANAGER_AGENT_SYSTEM_PROMPT,
             model=self.model_unit_test,
-            tools=[create_docker_image, read_file_content, remove_docker_image, import_path_tool, unit_test_tool],
+            tools=[read_file_content, import_path_tool, unit_test_tool],
             handoffs=[handoff(agent=unit_test_analyzer_agent,\
                               input_type=UnitTestGenerationResults,\
                               on_handoff=self._on_handoff,\

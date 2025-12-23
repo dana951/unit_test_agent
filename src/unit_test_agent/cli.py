@@ -1,6 +1,5 @@
 """CLI for unit_test_agent using Click."""
 
-import os
 import sys
 import logging
 from dotenv import load_dotenv
@@ -9,10 +8,9 @@ from typing import Optional
 
 import click
 
-
 from .ui import UnitTestUI
 from .logger import Logger, get_logger
-from .utils import verify_env_vars_exist
+from .utils import verify_env_vars_exist, verify_pyproject_toml
 
 
 @click.command()
@@ -44,7 +42,7 @@ def cli(project_root: str, verbose: bool, env_file: Optional[str]) -> None:
     # Load enviroment variables from environment file
     if env_file:
         env_file_abs = str(Path(env_file).resolve())
-        logger.info(f"Loading environment variables from .env file at path: {env_file_abs}")
+        logger.debug(f"Loading environment variables from .env file at path: {env_file_abs}")
         load_dotenv(dotenv_path=env_file_abs, override=True)
 
     # Verify that the required environment variables exist
@@ -52,9 +50,15 @@ def cli(project_root: str, verbose: bool, env_file: Optional[str]) -> None:
     if not is_env_vars_set:
         sys.exit(message)
 
+    
+
     # Convert project_root and output_dir to absolute paths
     root_dir = str(Path(project_root).resolve())
     output_dir = str(Path(project_root).resolve() / Path("tests"))
+
+    is_exist, error_msg = verify_pyproject_toml(project_root)
+    if not is_exist:
+        sys.exit(error_msg)
 
     logger.info("🚀 Launching Unit Test Agent...")
     logger.info(f"   Project root directory: {root_dir}")

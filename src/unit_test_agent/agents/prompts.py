@@ -17,19 +17,8 @@ You ALWAYS use your provided tools to orchestrate the unit test generation proce
 ## Given:
 - **Python Project Root Path** : {root_path}
 - **Output Directory Path** (where test files will be created) : {output_dir}
+- **Docker Image ID:** {image_id}
 - **Python files Paths** (ALL the python files to generate unit tests for) : {file_paths}
-
-
-## Setup Rules:
-- The SETUP for the unit test generation process is ALWAYS to create ONE and ONLY ONE and EXACTLY ONE docker image.
-  this docker image will be used throughout the entire unit test generation process and will be used to run the generated unit tests.
-
-
-## Teardown Rules:
-- The TEARDOWN for the unit test generation process is ALWAYS to remove the docker image created in the setup phase.
-- This TEARDOWN MUST be performed ONLY AFTER the unit test generation process is complete for ALL the python files.
-  You MUST NOT perform the TEARDOWN BEFORE the unit test generation process is complete for ALL the python files.
-- This TEARDOWN MUST be performed ONLY BEFORE you handoff the unit test generation results to the Unit_Test_Analyzer.
 
 
 ## Tool Usage Rules:
@@ -47,8 +36,6 @@ You ALWAYS use your provided tools to orchestrate the unit test generation proce
 
 
 ## Static Information Rules:
-- The docker image name is STATIC and does not change throughout the entire unit test generation process.
-- The docker image id is STATIC and does not change throughout the entire unit test generation process.
 - The import paths for the python files are STATIC and do not change throughout the entire unit test generation process.
 
 
@@ -529,13 +516,13 @@ you MUST NOT include any other comments in the response you get from ANY tool.
 # ------------------------------------------------------------
 # Build Manager Agent User Prompt
 # ------------------------------------------------------------
-def build_manager_agent_user_prompt(root_path: str, output_dir: str, file_paths: List[str]) -> str:
+def build_manager_agent_user_prompt(root_path: str, output_dir: str, file_paths: List[str], unit_test_image_id: str) -> str:
     return dedent(f"""
     Generate unit tests for the following Python files.
 
     **Project Root Path:** {root_path}
     **Output Directory (where test files will be created):** {output_dir}
-
+    **Docker Image ID:** {unit_test_image_id}
     **Python files to generate tests for:**
     {'\n'.join(f"- {path}" for path in file_paths)}
     """)

@@ -1,10 +1,25 @@
-from pathlib import Path
-import uuid
 import os
+import uuid
+from pathlib import Path
+
+from docker.errors import DockerException
 
 from .logger import get_logger
 
+from .services.docker_client import DockerClient
+
 logger = get_logger(__name__)
+
+
+DEFAULT_PYTHON_IMAGE = "python:3.12-alpine3.23"
+DEFAULT_PYTEST_VERSION = "9.0.2"
+DEFAULT_PYTEST_MOCK_VERSION = "3.15.1"
+DEFAULT_UV_VERSION = "0.9.18"
+DOCKER_BASE_URL = "unix:///var/run/docker.sock"
+BIND_MOUNT_CONTAINER_PATH = "/project_root"
+DOCKERFILE_NAME = "Dockerfile.unit-test"
+WORKING_DIR = "/workspace"
+
 
 def has_python_files(path: Path) -> bool:
         """Check if a directory contains any .py files (recursively)."""
@@ -82,208 +97,22 @@ def build_project_tree(root_path: str) -> dict | None:
         return build_node(root)
 
 
-def get_run_test_result(message: str,\
-                        status: str,\
-                        unit_test_file_path: str,\
-                        returncode: int,\
-                        command: list[str] | None,\
-                        stdout: str | None,\
-                        stderr: str | None,\
-                        is_unexpected_error: bool = False) -> dict[str, str]:
+def verify_pyproject_toml(root_path: Path) -> tuple[bool, str | None]:
     """
-    Get the result of the unit test run.
-    """
-    return {"message": message, 
-            "status": status, 
-            "unit_test_file_path": unit_test_file_path,
-            "returncode": returncode, 
-            "command": command,
-            "stdout": stdout,
-            "stderr": stderr,
-            "is_unexpected_error": is_unexpected_error
-            }
-
-
-def run_docker_container(root_path: str) -> dict[str, str]:
-    """
-    Helper function to set up and run a Docker container with Python project setup.
+    Validate that pyproject.toml exist in root path.
     
     Args:
-        root_path: python project root path (will be bind mounted to the docker container)
+        root_path: Absolute path to the project root directory.
+        
     Returns:
-        Dictionary with container_id, container_name, and status. On error, status="error" and container_id=None.
-    """
-    import subprocess
-    import shlex
-    import time
-    
-    def _wait_for_container_ready(name: str, container_id: str, max_wait_time: float = 30, poll_interval: float = 0.5) -> bool:
-        """Poll docker ps until the container is running or timeout occurs."""
-        elapsed_time = 0.0
-        logger.info(f"[DOCKER TOOL] Waiting for container {name} to be ready...")
-        while elapsed_time < max_wait_time:
-            check_cmd = ["docker", "ps", "--filter", f"name={name}", "--format", "{{.ID}}"]
-            check_result = subprocess.run(check_cmd, capture_output=True, text=True)
-            if check_result.stdout.strip():
-                logger.info(f"[DOCKER TOOL] Container {name} is running (waited {elapsed_time:.1f}s)")
-                return True
-            time.sleep(poll_interval)
-            elapsed_time += poll_interval
-
-        logs_cmd = ["docker", "logs", name]
-        logs_result = subprocess.run(logs_cmd, capture_output=True, text=True)
-        error_msg = (
-            f"[DOCKER TOOL] Container {name} failed to become ready within "
-            f"{max_wait_time}s. Logs: {logs_result.stdout}"
-        )
-        logger.error(error_msg)
-        return False
-
-    container_name = f"ut_{str(uuid.uuid4())[:8]}"
-    logger.info(f"[DOCKER TOOL] Setting up container {container_name} from root_path: {root_path}")
-    
-    # Resolve absolute path for bind mount
-    root_path_abs = Path(root_path).resolve()
-    
-    # Verify root_path exists and contains pyproject.toml
-    if not root_path_abs.exists():
-        error_msg = f"[DOCKER TOOL] Root path {root_path_abs} does not exist"
-        logger.error(error_msg)
-        return {"status": "error", "container_id": None, "container_name": container_name, "message": error_msg}
-    
-    pyproject_path = root_path_abs / "pyproject.toml"
+        Tuple of (is_exist, error_message). If exist, error_message is None.
+    """    
+    pyproject_path = Path(root_path).resolve() / "pyproject.toml"
     if not pyproject_path.exists():
-        error_msg = f"[DOCKER TOOL] pyproject.toml not found in {root_path_abs}"
-        logger.error(error_msg)
-        return {"status": "error", "container_id": None, "container_name": container_name, "message": error_msg}
+        error_msg = f"Error: Missing Required File: `pyproject.toml` (not found in {root_path})"
+        return False, error_msg
     
-    # Use official Python image
-    image_name = "python:3.12-slim"
-    
-    # Command to set up venv, activate it, and install project in editable mode
-    setup_command = (
-        "bash -c '"
-        "set -e && "
-        "cd /workspace && "
-        "python3 -m venv .venv && "
-        ". .venv/bin/activate && "
-        "pip install --upgrade pip && "
-        "pip install pytest && "
-        "pip install pytest-mock && "
-        "pip install /python_root && "
-        "echo \"Container setup complete. Virtual environment at /workspace/.venv\" && "
-        "while true; do sleep 1; done'"
-    )
-    
-    try:
-        # Build docker run command
-        docker_cmd = [
-            "docker", "run",
-            "-d",  # Detached mode
-            "--name", container_name,
-            "-v", f"{root_path_abs}:/python_root",  # Bind mount project root
-            "-w", "/workspace",  # Set working directory
-            image_name,
-            "sh", "-c", setup_command
-        ]
-        
-        logger.info(f"[DOCKER TOOL] Executing: {' '.join(shlex.quote(str(arg)) for arg in docker_cmd)}")
-        result = subprocess.run(
-            docker_cmd,
-            capture_output=True,
-            text=True,
-            check=True
-        )
-        container_id = result.stdout.strip()
-        
-       
-        # Dana - ToDo - verify the container not imiidiatly exist and then it seems as if container is running but not ready
-        # when we check just before it immidiatly exit
-        logger.info(f"[DOCKER TOOL] *****DANA - PUT sleep 15 seconds to verify the container is ready - ToDo Remove this")
-        import time
-        time.sleep(15)
-        # Wait for container to be ready
-        if not _wait_for_container_ready(container_name, container_id):
-            return {
-                "status": "error",
-                "container_id": container_id,
-                "container_name": container_name,
-                "message": f"Container {container_name} failed to become ready"
-            }
-        
-        # Wait a bit more for setup to complete
-        
-        logger.info(f"[DOCKER TOOL] Docker container {container_name} started with ID: {container_id},\
-             returncode: {result.returncode}, stdout: {result.stdout}, stderr: {result.stderr}")
-
-        return {
-            "status": "success",
-            "container_id": container_id,
-            "container_name": container_name,
-            "message": f"Container {container_name} set up successfully"
-        }
-        
-    except subprocess.CalledProcessError as e:
-        error_msg = f"[DOCKER TOOL] Error running docker container: {e.stderr}"
-        logger.error(error_msg)
-        return {"status": "error", "container_id": None, "container_name": container_name, "message": error_msg}
-    except FileNotFoundError:
-        error_msg = "[DOCKER TOOL] Docker command not found. Please ensure Docker is installed and in PATH."
-        logger.error(error_msg)
-        return {"status": "error", "container_id": None, "container_name": container_name, "message": error_msg}
-    except Exception as e:
-        error_msg = f"[DOCKER TOOL] Unexpected error setting up container: {str(e)}"
-        logger.error(error_msg)
-        return {"status": "error", "container_id": None, "container_name": container_name, "message": error_msg}
-
-
-def commit_docker_container(container_id: str) -> dict[str, str]:
-    """
-    Helper function to commit a container to a Docker image.
-    
-    Args:
-        container_id: ID of the container to commit
-    Returns:
-        Dictionary with image_name, image_id, and status. On error, status="error" and image_name/image_id=None.
-    """
-    import subprocess
-    
-    # docker commit [OPTIONS] CONTAINER [REPOSITORY[:TAG]]
-    image_tag = container_id[:12]
-    image_name = f"unit-test-agent:{image_tag}"
-    commit_cmd = ["docker", "commit", container_id, image_name]
-    
-    logger.info(f"[DOCKER TOOL] Committing container {container_id} to image {image_name}")
-    
-    try:
-        result = subprocess.run(
-            commit_cmd,
-            capture_output=True,
-            text=True,
-            check=True
-        )
-        image_id = result.stdout.strip()
-        logger.info(f"[DOCKER TOOL] Created image {image_name} with ID: {image_id}")
-        
-        return {
-            "status": "success",
-            "image_name": image_name,
-            "image_id": image_id,
-            "message": f"Image {image_name} created successfully"
-        }
-    except subprocess.CalledProcessError as e:
-        error_msg = f"[DOCKER TOOL] Error committing container: {e.stderr}"
-        logger.error(error_msg)
-        return {"status": "error", "image_name": None, "image_id": None, "message": error_msg}
-    except FileNotFoundError:
-        error_msg = "[DOCKER TOOL] Docker command not found. Please ensure Docker is installed and in PATH."
-        logger.error(error_msg)
-        return {"status": "error", "image_name": None, "image_id": None, "message": error_msg}
-    except Exception as e:
-        error_msg = f"[DOCKER TOOL] Unexpected error committing container: {str(e)}"
-        logger.error(error_msg)
-        return {"status": "error", "image_name": None, "image_id": None, "message": error_msg}
-
+    return True, None
 
 def verify_env_vars_exist() -> tuple[bool, str]:
     """Verify that the required environment variables exist."""
@@ -313,41 +142,93 @@ def verify_env_vars_exist() -> tuple[bool, str]:
             return False, message
     return True, message
 
-def remove_docker_container(container_id: str) -> dict[str, str]:
+
+def create_unit_test_image(root_path: str) -> dict[str, str]:
     """
-    Helper function to remove a Docker container.
-    
+    Create a Docker image which will be used to run generated unit tests.
+
+    Steps:
+    1. Building a base image from Dockerfile (DOCKERFILE_NAME) with pytest, pytest-mock, uv and entrypoint.sh script
+    2. Running a container from the base image with bind mount from the python project root path (root_path) 
+       into /project_root in the container and install the project package (using pyproject.toml)
+    3. Committing the container to an image which will be used to run generated unit tests
+    4. Removing the container
+    5. Removing the base image
+
     Args:
-        container_id: ID of the container to remove
+        root_path: python project root path (will be bind mounted to the docker container)
+                   This python project is the project for which we are generating unit tests for.
     Returns:
-        Dictionary with status and message
+        A dictionary containing the image_name, image_id, message and status.
     """
-    import subprocess
-    
-    logger.info(f"[DOCKER TOOL] Removing container {container_id}")
-    
-    try:
-        remove_cmd = ["docker", "rm", "-f", container_id]
-        result = subprocess.run(
-            remove_cmd,
-            capture_output=True,
-            text=True,
-            check=True
-        )
-        logger.info(f"[DOCKER TOOL] Container {container_id} removed successfully")
-        return {
-            "status": "success",
-            "message": f"Container {container_id} removed successfully"
-        }
-    except subprocess.CalledProcessError as e:
-        error_msg = f"[DOCKER TOOL] Error removing container: {e.stderr}"
-        logger.error(error_msg)
-        return {"status": "error", "message": error_msg}
-    except FileNotFoundError:
-        error_msg = "[DOCKER TOOL] Docker command not found. Please ensure Docker is installed and in PATH."
-        logger.error(error_msg)
-        return {"status": "error", "message": error_msg}
-    except Exception as e:
-        error_msg = f"[DOCKER TOOL] Unexpected error removing container: {str(e)}"
-        logger.error(error_msg)
-        return {"status": "error", "message": error_msg}
+    project_root = Path(root_path).resolve()
+    dockerfile = Path(__file__).parent / DOCKERFILE_NAME
+
+    base_image = None
+    base_container = None
+    unit_test_image_id = None
+
+    with DockerClient() as dc:
+        try:
+            base_image_name = f"unit-test-base:{uuid.uuid4().hex[:12]}"
+
+            base_image = dc.build_image(
+                            dockerfile=dockerfile,
+                            base_image=DEFAULT_PYTHON_IMAGE,
+                            buildargs={
+                                "PYTEST_VERSION": DEFAULT_PYTEST_VERSION,
+                                "PYTEST_MOCK_VERSION": DEFAULT_PYTEST_MOCK_VERSION,
+                                "UV_VERSION": DEFAULT_UV_VERSION
+                            },
+                            tag=base_image_name
+                        )
+
+            base_container_name = f"ut_base_{uuid.uuid4().hex[:8]}"
+            base_container = dc.run_container(
+                image=base_image_name,
+                container_name=base_container_name,
+                volumes={
+                    str(project_root): {
+                        "bind": BIND_MOUNT_CONTAINER_PATH,
+                        "mode": "rw",
+                    }
+                },
+                remove=True
+            )
+
+            unit_test_image_name = f"unit-test-agent:{base_container.id[:12]}"
+            unit_test_image_id = dc.commit_container(base_container, unit_test_image_name)
+            return {
+                "status": "success",
+                "message": f"Successfully created image {unit_test_image_name}",
+                "unit_test_image_name": unit_test_image_name,
+                "unit_test_image_id": unit_test_image_id,
+                "base_image_name": base_image_name,
+                "base_image_id": base_image.id,
+            }
+
+        except DockerException as e:
+            error_msg = f"Failed to create Docker image. Reason: {str(e)}"
+            logger.error(f"[DOCKER TOOL] {error_msg}")
+            return {
+                "status": "error",
+                "message": error_msg,
+                "unit_test_image_name": unit_test_image_name if unit_test_image_id is not None else None,
+                "unit_test_image_id": unit_test_image_id if unit_test_image_id is not None else None,
+                "base_image_name": base_image_name if base_image is not None else None,
+                "base_image_id": base_image.id if base_image is not None else None,
+            }
+        finally:
+            if base_container:
+                dc.remove_container(base_container.id, force=True)
+
+
+def remove_docker_image(image_id: str) -> None:
+    """
+    Remove a Docker image.
+
+    Args:
+        image_id: The ID of the Docker image to remove
+    """
+    with DockerClient() as dc:
+        dc.remove_image(image_id)
