@@ -50,8 +50,6 @@ def cli(project_root: str, verbose: bool, env_file: Optional[str]) -> None:
     if not is_env_vars_set:
         sys.exit(message)
 
-    
-
     # Convert project_root and output_dir to absolute paths
     root_dir = str(Path(project_root).resolve())
     output_dir = str(Path(project_root).resolve() / Path("tests"))
