@@ -123,7 +123,7 @@ class UnitTestUI:
             for missing in missing_paths:
                 self.logger.warning(f"    - {missing}")
         
-        self.logger.info(f"Total: {len(files)} valid files, {len(folders)} valid folders")
+        self.logger.info(f"Total: {len(files)} files, {len(folders)} folders")
         if missing_paths:
             self.logger.info(f"Skipped: {len(missing_paths)} missing path(s)")
         self.logger.debug(f"files: {files}")
@@ -246,12 +246,9 @@ class UnitTestUI:
         try:
             with Workflow(root_path=self.root_dir, file_paths=files, output_dir=self.output_dir) as wf:
                 if wf.is_ready:
-
-                    ## Dana Delete
-                    self.logger.info("Dana Workflow..")
-                    # results = asyncio.run(wf.run_workflow())
-                    # report_html = self._workflow_report(results)
-                    # return warning_msg + report_html if warning_msg else report_html
+                    results = asyncio.run(wf.run_workflow())
+                    report_html = self._workflow_report(results)
+                    return warning_msg + report_html if warning_msg else report_html
                 return warning_msg + wf.message if warning_msg else wf.message
         except Exception as e:
             error_msg = f"❌ Error running workflow: {str(e)}, Exception type: {type(e).__name__}"
