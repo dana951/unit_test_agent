@@ -98,3 +98,29 @@ def get_file_selection_script() -> str:
     }
     """
 
+
+def get_refresh_button_click_script(unique_id: str) -> str:
+    """
+    Generate JavaScript for clicking the hidden Gradio refresh button.
+    
+    Args:
+        unique_id: Unique identifier for the component instance
+        
+    Returns:
+        JavaScript code as a string
+    """
+    # Escape braces properly for f-string
+    return (
+        f"(function(){{"
+        f"let btn=document.getElementById('{unique_id}-refresh-btn');"
+        f"if(!btn){{"
+        f"const allBtns=document.querySelectorAll('button');"
+        f"for(let b of allBtns){{"
+        f"if(b.getAttribute('data-testid')&&b.getAttribute('data-testid').includes('refresh')){{btn=b;break;}}"
+        f"if(b.textContent&&b.textContent.trim().includes('Refresh Tree')){{btn=b;break;}}"
+        f"}}"
+        f"}}"
+        f"if(btn){{btn.click();}}else{{console.error('Refresh button not found');}}"
+        f"}})()"
+    )
+

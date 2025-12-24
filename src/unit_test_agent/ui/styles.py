@@ -190,6 +190,10 @@ def get_tree_styles(unique_id: str) -> str:
             font-size: 13px;
             color: #58a6ff;
         }}
+        
+        #{unique_id}-refresh-btn {{
+            display: none !important;
+        }}
     </style>
     """
 

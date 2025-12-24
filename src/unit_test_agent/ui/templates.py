@@ -9,6 +9,7 @@ from .javascript import (
     get_select_all_script,
     get_deselect_all_script,
     get_expand_all_script,
+    get_refresh_button_click_script,
     get_tree_toggle_script,
 )
 from .styles import get_tree_styles
@@ -104,6 +105,7 @@ class TreeRenderer:
         collapse_script = get_collapse_all_script(self.unique_id)
         select_script = get_select_all_script(self.unique_id)
         deselect_script = get_deselect_all_script(self.unique_id)
+        refresh_script = get_refresh_button_click_script(self.unique_id)
         
         html_content = f"""
     {styles}
@@ -119,6 +121,7 @@ class TreeRenderer:
             <button onclick="{collapse_script}">📁 Collapse All</button>
             <button onclick="{select_script}">☑️ Select All</button>
             <button onclick="{deselect_script}">⬜ Deselect All</button>
+            <button onclick="{refresh_script}">🔄 Refresh Tree</button>
         </div>
         
         <div id="{self.unique_id}-container">

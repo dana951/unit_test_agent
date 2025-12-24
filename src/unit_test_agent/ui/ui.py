@@ -29,6 +29,8 @@ class UnitTestUI:
         self.root_dir = root_dir
         self.output_dir = output_dir
         self.logger = get_logger(__name__)
+        # Generate unique ID once and reuse it for consistency across refreshes
+        self.unique_id = "ft_" + str(abs(hash(root_dir)))[:8]
     
     def _generate_tree_html(self, tree: dict | None, root_path: str) -> str:
         """
@@ -41,10 +43,22 @@ class UnitTestUI:
         Returns:
             HTML string for the tree component
         """
-        # Use a unique ID prefix to avoid conflicts
-        unique_id = "ft_" + str(abs(hash(root_path)))[:8]
-        renderer = TreeRenderer(unique_id)
+        # Use consistent unique ID for this instance
+        renderer = TreeRenderer(self.unique_id)
         return renderer.generate_tree_html(tree, root_path)
+    
+    def _refresh_tree(self) -> str:
+        """
+        Rebuild and return the updated tree HTML.
+
+        Returns:
+            Updated HTML string for the tree component
+        """
+        self.logger.info("🔄 Refreshing file tree...")
+        tree = build_project_tree(self.root_dir)
+        tree_html = self._generate_tree_html(tree, self.root_dir)
+        self.logger.info("✅ File tree refreshed successfully")
+        return tree_html
     
     def _process_selected_files(self, selected_files: str) -> List[str]:
         """
@@ -224,14 +238,22 @@ class UnitTestUI:
         file_selection_script = get_file_selection_script()
         
         with gr.Blocks() as demo:
-            gr.HTML(value=tree_html)
+            # Tree HTML component (can be updated)
+            tree_html_component = gr.HTML(value=tree_html)
+            
+            # Hidden refresh button (triggered by HTML button in tree)
+            refresh_btn = gr.Button(
+                "🔄 Refresh Tree",
+                visible=True,
+                elem_id=f"{self.unique_id}-refresh-btn"
+            )
             
             # Dummy textbox to act as input (will be replaced by JS return value)
             dummy_input = gr.Textbox(value="", visible=False)
             
-            # Button to get selected files
+            # Generate Unit Tests button
             submit_btn = gr.Button(
-                "🚀 Generate Unit Tests", 
+                "🚀 Generate Unit Tests",
                 variant="primary",
                 size="lg"
             )
@@ -242,6 +264,13 @@ class UnitTestUI:
                 value="<div style='padding: 20px; color: #8b949e;'>Click 'Generate Unit Tests' to see results...</div>"
             )
             
+            # Refresh button updates the tree HTML
+            refresh_btn.click(
+                fn=self._refresh_tree,
+                inputs=[],
+                outputs=[tree_html_component]
+            )
+
             # Use dummy_input as input, JS will override its value
             submit_btn.click(
                 fn=self.workflow_start,
