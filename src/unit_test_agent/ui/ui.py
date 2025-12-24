@@ -60,15 +60,18 @@ class UnitTestUI:
         self.logger.info("✅ File tree refreshed successfully")
         return tree_html
     
-    def _process_selected_files(self, selected_files: str) -> List[str]:
+    def _process_selected_files(self, selected_files: str) -> tuple[List[str], List[str]]:
         """
         Parse and validate selected files from JSON input.
+        Validates that selected paths still exist in the filesystem.
         
         Args:
             selected_files: JSON string of selected file paths
 
         Returns:
-            List of file paths to process
+            Tuple of (valid_file_paths, missing_paths)
+            - valid_file_paths: List of valid file paths to process
+            - missing_paths: List of paths that no longer exist
         """
         self.logger.debug(f"Received input: {selected_files}")
         self.logger.debug(f"Root dir: {self.root_dir}")
@@ -84,24 +87,49 @@ class UnitTestUI:
         
         if not selected_paths:
             self.logger.warning("No files or folders selected!")
-            return []
+            return [], []
         
         files = []
         folders = []
+        missing_paths = []
         
         for path in selected_paths:
-            if Path(path).is_file():
+            path_obj = Path(path)
+
+            # Check if path exists
+            if not path_obj.exists():
+                missing_paths.append(path)
+                if path_obj.suffix == '.py':
+                    self.logger.warning(f"  ⚠️  FILE NOT FOUND: {path}")
+                else:
+                    self.logger.warning(f"  ⚠️  FOLDER NOT FOUND: {path}")
+                continue
+
+            # Validate path is still a file or folder
+            if path_obj.is_file():
                 files.append(path)
                 self.logger.info(f"  📄 FILE: {path}")
-            else:
+            elif path_obj.is_dir():
                 folders.append(path)
                 self.logger.info(f"  📁 FOLDER: {path}")
+            else:
+                # Path exists but is neither file nor directory (edge case)
+                missing_paths.append(path)
+                self.logger.warning(f"  ⚠️  PATH INVALID: {path} (exists but is not a file or directory)")
         
-        self.logger.info(f"Total: {len(files)} files, {len(folders)} folders")
+        # Log summary with missing paths information
+        if missing_paths:
+            self.logger.warning(f"⚠️  {len(missing_paths)} selected path(s) no longer exist and were skipped:")
+            for missing in missing_paths:
+                self.logger.warning(f"    - {missing}")
+        
+        self.logger.info(f"Total: {len(files)} valid files, {len(folders)} valid folders")
+        if missing_paths:
+            self.logger.info(f"Skipped: {len(missing_paths)} missing path(s)")
         self.logger.debug(f"files: {files}")
         self.logger.debug(f"folders: {folders}")
         
-        return files
+        return files, missing_paths
     
     def _format_results_for_report(self, results: UnitTestAnalysisReport) -> List[dict]:
         """
@@ -200,10 +228,15 @@ class UnitTestUI:
         Returns:
             Formatted result string
         """
-        # Parse and get files list
-        files = self._process_selected_files(selected_files)
+        # Parse and validate files list
+        files, missing_paths = self._process_selected_files(selected_files)
+        
+        # Generate warning message if some paths are missing
+        warning_msg = ReportRenderer.generate_missing_paths_warning(missing_paths)
         
         if not files:
+            if missing_paths:
+                return warning_msg + ReportRenderer.generate_no_valid_files_message()
             return "No files to process."
         
         # Run workflow for all selected files
@@ -218,12 +251,12 @@ class UnitTestUI:
                     self.logger.info("Dana Workflow..")
                     # results = asyncio.run(wf.run_workflow())
                     # report_html = self._workflow_report(results)
-                    # return report_html
-                return wf.message
+                    # return warning_msg + report_html if warning_msg else report_html
+                return warning_msg + wf.message if warning_msg else wf.message
         except Exception as e:
             error_msg = f"❌ Error running workflow: {str(e)}, Exception type: {type(e).__name__}"
             self.logger.error(error_msg, exc_info=True)
-            return error_msg
+            return warning_msg + error_msg if warning_msg else error_msg
     
     def create_interface(self) -> gr.Blocks:
         """

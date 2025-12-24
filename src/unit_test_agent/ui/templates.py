@@ -146,12 +146,12 @@ class TreeRenderer:
 
 
 class ReportRenderer:
-    """Renders the workflow results report as HTML."""
+    """Renders the workflow results report and warning messages as HTML."""
     
     def __init__(self):
         """Initialize the report renderer."""
         pass
-    
+
     def _get_status_class(self, status: str) -> tuple[str, str]:
         """
         Get CSS class and icon for a status.
@@ -245,4 +245,38 @@ class ReportRenderer:
         """
         
         return html_content
+
+    @staticmethod
+    def generate_missing_paths_warning(missing_paths: List[str]) -> str:
+        """
+        Generate HTML warning message for missing paths.
+        
+        Args:
+            missing_paths: List of paths that no longer exist
+            
+        Returns:
+            HTML string for the warning message
+        """
+        if not missing_paths:
+            return ""
+        
+        missing_list = "\n".join([f"  ⚠️ {html.escape(path)}" for path in missing_paths])
+        
+        return (
+            f"<div style='padding: 15px; margin-bottom: 15px; background: #ffa657; "
+            f"border-left: 4px solid #ff6b6b; border-radius: 6px; color: #0d1117;'>"
+            f"<strong>⚠️ Warning:</strong> {len(missing_paths)} selected path(s) no longer exist and were skipped:<br>"
+            f"<pre style='margin: 10px 0 0 0; font-size: 12px;'>{missing_list}</pre>"
+            f"</div>"
+        )
+    
+    @staticmethod
+    def generate_no_valid_files_message() -> str:
+        """
+        Generate HTML message when no valid files are available to process.
+        
+        Returns:
+            HTML string for the message
+        """
+        return "<div style='padding: 20px; color: #8b949e;'>No valid files to process. Please refresh the tree and select files again.</div>"
 

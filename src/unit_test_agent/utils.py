@@ -22,20 +22,17 @@ WORKING_DIR = "/workspace"
 
 
 def has_python_files(path: Path) -> bool:
-        """Check if a directory contains any .py files (recursively)."""
-        if path.is_file():
-            return path.suffix == '.py'
-        
-        try:
-            for item in path.iterdir():
-                if item.name.startswith('.') or item.name == '__pycache__':
-                    continue
-                if item.is_file() and item.suffix == '.py':
-                    return True
-                if item.is_dir() and has_python_files(item):
-                    return True
-        except PermissionError:
-            pass
+    """Check if a directory contains any .py files (recursively)."""
+    if path.is_file():
+        return path.suffix == '.py'
+
+    try:
+        return any(
+            item.suffix == '.py' or (item.is_dir() and has_python_files(item))
+            for item in path.iterdir()
+            if not (item.name.startswith('.') or item.name == '__pycache__')
+        )
+    except PermissionError:
         return False
 
 
@@ -113,6 +110,7 @@ def verify_pyproject_toml(root_path: Path) -> tuple[bool, str | None]:
         return False, error_msg
     
     return True, None
+
 
 def verify_env_vars_exist() -> tuple[bool, str]:
     """Verify that the required environment variables exist."""
