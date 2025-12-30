@@ -4,7 +4,7 @@ from textwrap import dedent
 import os
 
 from openai import AsyncOpenAI
-from agents import Agent, Runner, trace, gen_trace_id, handoff, RunContextWrapper, OpenAIChatCompletionsModel
+from agents import Agent, Runner, trace, gen_trace_id, handoff, RunContextWrapper, OpenAIChatCompletionsModel, ModelSettings
 from agents.handoffs import HandoffInputData
 from agents.extensions import handoff_filters
 from typing import Any
@@ -45,6 +45,12 @@ class UnitTestManager:
         self.model_code_review = self._get_model(os.getenv("CODE_REVIEW_LLM_PROVIDER"))
 
 
+        # Configure model settings to disable parallel tool calls
+        model_settings = ModelSettings(
+            # Set this parameter to False to ensure serial tool execution
+            parallel_tool_calls=False
+        )
+
         # 1. Create import path agent and convert to tool
         import_path_agent = Agent(
             name="Import Path Resolver",
@@ -65,7 +71,8 @@ class UnitTestManager:
             instructions=UNIT_TEST_RUNNER_AGENT_SYSTEM_PROMPT,
             model=self.model_unit_test,
             tools=[is_test_run_allowed, get_test_run_status, run_unit_test],
-            output_type=UnitTestRunnerReport
+            output_type=UnitTestRunnerReport,
+            model_settings=model_settings
         )
         unit_test_runner_tool = \
             unit_test_runner_agent.as_tool(
@@ -78,7 +85,8 @@ class UnitTestManager:
             instructions=UNIT_TEST_CODE_REVIEWER_AGENT_SYSTEM_PROMPT,
             model=self.model_code_review,
             tools=[is_code_review_allowed, get_code_review_status],
-            output_type=UnitTestCodeReviewerReport
+            output_type=UnitTestCodeReviewerReport,
+            model_settings=model_settings
         )
 
         unit_test_code_reviewer_tool = \
@@ -92,7 +100,8 @@ class UnitTestManager:
             instructions=UNIT_TEST_AGENT_SYSTEM_PROMPT,
             model=self.model_unit_test,
             tools=[unit_test_code_reviewer_tool, unit_test_runner_tool],
-            output_type=UnitTestResult
+            output_type=UnitTestResult,
+            model_settings=model_settings
         )
 
         unit_test_tool = \
@@ -133,13 +142,13 @@ class UnitTestManager:
    
     async def _on_handoff(self, ctx: RunContextWrapper[None], input_data: UnitTestGenerationResults):
         
-        self.logger.info(f"_on_handoff Hook method called...")
+        self.logger.debug(f"_on_handoff Hook method called...")
 
-        self.logger.info(f"_on_handoff Hook method 'unit_test_generation_results' is:\
-                \n{input_data.unit_test_generation_results}")
+        self.logger.debug(f"_on_handoff Hook method 'unit_test_generation_results' is: "\
+                f"\n{input_data.unit_test_generation_results}")
 
-        self.logger.info(f"_on_handoff Hook method 'output_directory' is:\
-                \n{input_data.output_directory}")
+        self.logger.debug(f"_on_handoff Hook method 'output_directory' is: "\
+                f"\n{input_data.output_directory}")
 
         self.handoff_message_data["unit_test_generation_results"] = [item.model_dump_json(indent=2)\
              for item in input_data.unit_test_generation_results]
@@ -208,7 +217,7 @@ class UnitTestManager:
             {"role": "user", "content": new_instructions}
         ]
 
-        self.logger.info(f"new history to send to the hanoff Analyzer agent:\n\n {history}")
+        self.logger.debug(f"new history to send to the hanoff Analyzer agent:\n\n {history}")
        
 
         return HandoffInputData(

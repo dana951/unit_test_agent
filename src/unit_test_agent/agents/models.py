@@ -77,7 +77,7 @@ class UnitTestCodeReviewerReport(BaseModel):
     status: str = Field(description="The status of the unit test code review operation.\
          'ABORTED' if code review operation is NOT ALLOWED or the status returned by the get code review status operation\
              (e.g. 'APPROVED', 'NOT_APPROVED', 'ABORTED'")
-    code_review_results: list[CodeReviewIssue] = Field(description="The code review results of the unit test file, 'N/A' if the status is 'ABBORTED'")
+    code_review_results: list[CodeReviewIssue] = Field(description="The code review results of the unit test file, 'N/A' if the status is 'ABORTED'")
     is_code_review_allowed_debug_info: UnitTestCodeReviewIsAllowedResponse = Field(description="The debug information of the is code review allowed operation")
     get_code_review_status_debug_info: UnitTestCodeReviewGetStatusResponse = Field(description="The debug information of the get code review status operation")
 
@@ -100,8 +100,8 @@ class UnitTestRunnerReport(BaseModel):
     status: str = Field(description="The status of the unit test run operation.\
          'ABORTED' if test run operation is NOT ALLOWED or the status returned by the get test run status operation\
              (e.g. 'PASSED', 'FAILED', 'ABORTED'")
-    failed_tests_report: FailedUnitTestReport = Field(description="The report of the unit test runner operation, 'N/A' if the status is 'ABBORTED'")
-    unit_test_run_debug_info: UnitTestRunnerDebugInfo = Field(description="The debug information of the unit test run operation, 'N/A' if the status is 'ABBORTED'")
+    failed_tests_report: FailedUnitTestReport = Field(description="The report of the unit test runner operation, 'N/A' if the status is 'ABORTED'")
+    unit_test_run_debug_info: UnitTestRunnerDebugInfo = Field(description="The debug information of the unit test run operation, 'N/A' if the status is 'ABORTED'")
     is_test_run_allowed_debug_info: UnitTestRunnerIsAllowedResponse = Field(description="The debug information of the is test run allowed operation")
     get_test_run_status_debug_info: UnitTestRunnerGetStatusResponse = Field(description="The debug information of the get test run status operation")
 
@@ -111,14 +111,10 @@ class UnitTestResult(BaseModel):
        and the Python file path that the unit tests are generated for."""
     status: str = Field(description="The status of the unit test generation operation.\
         Possible values are: 'success' (if and ONLY if code review 'APPROVED' AND the unit test run operation 'PASSED'),\
-            'ABBORTED' (if code review 'ABBORTED' or test run operation 'ABBORTED')")
+            'ABORTED' (if code review 'ABORTED' or test run operation 'ABORTED')")
     unit_test_file_name: str = Field(description="The unit test file name")
-    unit_test_file_content: str = Field(description="The unit test file content OR 'N/A' if the 'status' is 'ABBORTED'")
+    unit_test_file_content: str = Field(description="The unit test file content OR 'N/A' if the 'status' is 'ABORTED'")
     python_file_path: str = Field(description="The Python file path that the unit tests are generated for")
-    is_test_run_allowed_debug_info: UnitTestRunnerIsAllowedResponse = Field(description="The debug information of the is test run allowed operation")
-    get_test_run_status_debug_info: UnitTestRunnerGetStatusResponse = Field(description="The debug information of the get test run status operation")
-    is_code_review_allowed_debug_info: UnitTestCodeReviewIsAllowedResponse = Field(description="The debug information of the is code review allowed operation")
-    get_code_review_status_debug_info: UnitTestCodeReviewGetStatusResponse = Field(description="The debug information of the get code review status operation")
 
 
 class UnitTestGenerationResults(BaseModel):
@@ -128,17 +124,15 @@ class UnitTestGenerationResults(BaseModel):
 
 
 class UnitTestAnalyzerResult(BaseModel):
-    """Response containing short summary of the unit test analysis result for a given python file."""
+    """Response containing an analysis of a unit test generation result for a given python file."""
     python_file_path: str = Field(description="The Python file path that the unit tests are generated for")
     unit_test_file_name: str = Field(description="The unit test file name")
     status: str = Field(description="The status of the unit test analysis operation.\
         Possible values are: 'success' (if unit test file was generated successfully and saved to the output directory) OR\
-                'ABBORTED' (if the status of the unit test generation operation is 'ABBORTED')")
+                'ABORTED' (if the status of the unit test generation operation is 'ABORTED')")
     
 
 class UnitTestAnalysisReport(BaseModel):
-    """Response containing the unit test analysis report for all the python files."""
+    """Response containing analysis report which contains the analysis of all the unit test generation results for all the python files."""
     unit_test_analysis_report: list[UnitTestAnalyzerResult] = Field(description="The analysis report of All the unit test results for\
         ALL the python files")
-    unit_test_generation_results_debug_info: UnitTestGenerationResults = Field(description="The debug information of the unit test\
-        generation results for all the python files")

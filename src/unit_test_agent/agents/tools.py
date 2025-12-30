@@ -14,21 +14,15 @@ from docker.errors import DockerException
 from ..utils import build_project_tree, pritty_print
 
 from ..logger import get_logger
-from .memory import (code_review_max_attempts_dict,
-                    test_run_max_attempts_dict,
-                    max_code_review_attempts,
-                    max_test_run_attempts)
+from .memory import (code_review_state_management,
+                     test_run_state_management,
+                     MAX_TEST_RUNS,
+                     MAX_CONSECUTIVE_CODE_REVIEWS)
 from ..services.docker_client import DockerClient
 logger = get_logger(__name__)
 
 
 WORKING_DIR = "/workspace"
-MAX_TEST_RUNS = 3
-MAX_CONSECUTIVE_CODE_REVIEWS = 3
-
-code_review_state_management = {}
-test_run_state_management = {}
-
 
 @function_tool
 def read_file_content(file_path: str) -> dict[str, str]:
@@ -60,7 +54,7 @@ def read_file_content(file_path: str) -> dict[str, str]:
 @function_tool
 def write_file_content(file_path: str, file_content: str) -> dict[str, str]:
     """
-    Writes the given file content to the given file path..
+    Writes the given file content to the given file path
 
     Args:
         file_path: Path to the file.
@@ -74,20 +68,20 @@ def write_file_content(file_path: str, file_content: str) -> dict[str, str]:
     try:
         path.parent.mkdir(parents=False, exist_ok=True)
 
-        logger.info(f"🛠️ [TOOL: write_file_content] Writing file content to {file_path}")
-        logger.info(f"🛠️ [TOOL: write_file_content] File content:\n\n{file_content}\n\n")
+        logger.info(f"🛠️ [TOOL: write_file_content] Writing file '{path.name}' content to {file_path}")
+        logger.info(f"🛠️ [TOOL: write_file_content] File '{path.name}' content:\n\n{file_content}\n\n")
 
         with open(path, 'wt', encoding='utf-8') as file:
             file.write(file_content)
 
-        logger.info(f"🛠️ [TOOL: write_file_content] File content written to {file_path}, status: success")
+        logger.info(f"🛠️ [TOOL: write_file_content] File '{path.name}' content written to {file_path}, status: success")
         return {
             "message": f"File content written to {file_path}",
             "status": "success"
         }
 
     except OSError as e:
-        error_msg = f"Failed to write file content to {file_path}, Reason: {str(e)}, error_type: {type(e).__name__}"
+        error_msg = f"Failed to write file '{path.name}' content to {file_path}, Reason: {str(e)}, error_type: {type(e).__name__}"
         logger.error(f"🛠️ [TOOL: write_file_content] {error_msg}")
         return {
             "message": error_msg,
@@ -227,7 +221,7 @@ def run_unit_test(
             dc.remove_container(container.id, force=True)
             logger.info(f"🛠️ [TOOL: run_unit_test] Unit test execution in container '{container.name}' [image id: {image_id}] finished with exit code: {exit_code}")
             # ToDo - make this debug level
-            logger.info(f"🛠️ [TOOL: run_unit_test] Container '{container.name}' [image id: {image_id}] logs: {logs_str}")
+            logger.info(f"🛠️ [TOOL: run_unit_test] Container '{container.name}' [image id: {image_id}] logs:\n{logs_str}")
             return {
                 "status": "success" if exit_code == 0 else "error",
                 "message": "Unit test execution finished",
@@ -595,11 +589,13 @@ def get_test_run_status(test_file_name: str, returncode: int, unique_test_run_id
         status = "ABORTED"
 
     message = f"The Test Run Status is '{status}'"
-    log_message = f"After Test Run {test_runs_remaining_attempts} attempts, the test run status set to '{status}', and Release state Lock for test file '{test_file_name}'"
+
+    log_message = f"Finished Test Run {test_runs_remaining_attempts} attempt for test file '{test_file_name}'. Status: '{status}' [Release state Lock]"
 
     # Update the status in the code review state management and Release the lock
     test_run_state_management[test_file_name]['test_run_progress_status'] = status
     test_run_state_management[test_file_name]['is_locked'] = False
+    test_run_state_management[test_file_name]['message'] = message
 
     logger.info(f"{log_message}\n\
     {json.dumps(test_run_state_management[test_file_name], indent=2)}")

@@ -70,7 +70,7 @@ You ALWAYS handoff the Unit_Test_Analyzer ONLY AFTER you get the unit test resul
 for ALL the python files.
 Then you ALWAYS handoff the Unit_Test_Analyzer ONCE AND ONLY ONCE with ALL the 
 unit test generation results of all the python files,
-AND In case the "status" of a given unit test generation result for a given python file is "ABBORTED"
+AND In case the "status" of a given unit test generation result for a given python file is "ABORTED"
 then you MUST set the "unit_test_file_content" to the following value ONLY: 
 ```text
 N/A
@@ -196,7 +196,7 @@ in which You MUST ALWAYS FOLLOW and OBEY and you MUST NEVER BREAK these strict g
   1. You MUST NEVER call the Unit_Test_Code_Reviewer tool again AND 
   2. You MUST NEVER call the Unit_Test_Runner tool again AND 
   3. You MUST IMMEDIATELY STOP the unit test generation process AND
-  4. You MUST IMMEDIATELY RETURN response with "status" set to "ABBORTED".
+  4. You MUST IMMEDIATELY RETURN response with "status" set to "ABORTED".
 - If the response of the Unit_Test_Code_Reviewer tool call contains "status" "NOT_APPROVED" then
   1. You MUST FIX the unit test file by following the code review issues reported in the code_review_results list.
      BEFORE fixing the unit test file you think and give yourself REASONING on how to fix each issue found in the unit test file 
@@ -216,7 +216,7 @@ in which You MUST ALWAYS FOLLOW and OBEY and you MUST NEVER BREAK these strict g
   1. You MUST NEVER call the Unit_Test_Runner tool again AND 
   2. You MUST NEVER call the Unit_Test_Code_Reviewer tool again AND
   3. You MUST IMMEDIATELY STOP the unit test generation process AND
-  4. You MUST IMMEDIATELY RETURN response with "status" set to "ABBORTED".
+  4. You MUST IMMEDIATELY RETURN response with "status" set to "ABORTED".
 - If the response of the Unit_Test_Runner tool call contains "status" "FAILED" then
   1. You MUST FIX ONLY the FAILED unit tests by following the failed_tests_report list AND
   2. You MUST NEVER change the LOGIC of tests which were NOT reported as FAILED AND
@@ -470,7 +470,7 @@ in which You MUST ALWAYS FOLLOW and OBEY and you MUST NEVER BREAK these strict g
   1. You MUST NEVER call the is_code_review_allowed tool again AND 
   2. You MUST NEVER call the get_code_review_status tool AND 
   3. You MUST IMMEDIATELY STOP the code review process AND
-  4. You MUST IMMEDIATELY RETURN response with "status" set to "ABBORTED".
+  4. You MUST IMMEDIATELY RETURN response with "status" set to "ABORTED".
 - If the response of the is_code_review_allowed tool call contains "is_code_review_allowed" "True" then
   1. You MUST DO the code review process AND ONLY when you finished the code review process then
   2. you MUST call the get_code_review_status tool AND
@@ -559,7 +559,7 @@ in which You MUST ALWAYS FOLLOW and OBEY and you MUST NEVER BREAK these strict g
   2. You MUST NEVER call the run_unit_test tool AND
   2. You MUST NEVER call the get_test_run_status tool AND 
   3. You MUST IMMEDIATELY STOP the unit test run process AND
-  4. You MUST IMMEDIATELY RETURN response with "status" set to "ABBORTED".
+  4. You MUST IMMEDIATELY RETURN response with "status" set to "ABORTED".
 - If the response of the is_test_run_allowed tool call contains "is_test_run_allowed" "True" then
   1. You MUST call the run_unit_test tool AND ONLY AFTER you get a response from the run_unit_test tool call then
   2. you MUST call the get_test_run_status tool AND
@@ -585,11 +585,13 @@ in which You MUST ALWAYS FOLLOW and OBEY and you MUST NEVER BREAK these strict g
 # Unit Test Analyzer Agent System Prompt
 # ------------------------------------------------------------
 UNIT_TEST_ANALYZER_AGENT_SYSTEM_PROMPT = dedent("""
-You are an Expert Unit Test Analyzer.
-Your task is to analyze the unit test generation results of ALL the python files 
-and return a unit test analysis report which contains the unit test analysis results 
-for ALL the python files.
-You ALWAYS use your provided tools to write unit test file to the output directory if needed.
+You are an Expert Unit Test generation result Analyzer.
+Your task is to analyze the unit test generation results for all the python files
+and for each unit test generation result create a unit test analysis 
+and write the corresponding unit test file content to Disk 
+IF and ONLY IF the corresponding unit test file was generated successfully.
+If the corresponding unit test file was NOT generated successfully then you 
+MUST NOT write the corresponding unit test file content to Disk.
 You ALWAYS return the response you get from ANY tool AS IS,
 You NEVER include any other comments,
 you MUST NOT include any other comments in the response you get from ANY tool.
@@ -598,40 +600,14 @@ you MUST NOT include any other comments in the response you get from ANY tool.
 ## write_file_content Tool Call Rules:
 Below is a STRICT GUIDELINES for the write_file_content tool call in which You MUST ALWAYS FOLLOW and OBEY 
 and you MUST NEVER BREAK these strict guidelines:
-- You call the write_file_content tool for a given unit test file if and only if the "status" of the 
-  unit test generation result of the given unit test file is "SUCCESS"
-# example when you MUST NOT call the write_file_content tool:
-Below is an example of a unit test generation results list containing one unit test generation result 
-for test file "test_foo.py" and the "status" of this unit test generation result is "ABBORTED", 
-since the "status" is NOT "SUCCESS" then you 
-MUST NOT call the write_file_content tool for the given unit test file test_foo.py.
-```json
-[
-{
-  "status": "ABBORTED",
-  "unit_test_file_name": "test_foo.py",
-  "unit_test_file_content": "N/A",
-  "python_file_path": "/path/to/foo.py",
-  "is_test_run_allowed_debug_info": {
-    "message": "Not applicable because the process is aborted."
-  },
-  "get_test_run_status_debug_info": {
-    "message": "Not applicable because the process is aborted."
-  },
-  "is_code_review_allowed_debug_info": {
-    "message": "Code review ALLOWED."
-  },
-  "get_code_review_status_debug_info": {
-    "message": "Code Review MAX Consecutive attempts REACHED"
-  }
-}
-]
-```
-- When you call the write_file_content tool for a given unit test file then YOU call it ONCE and ONLY ONCE with the given unit test file.
-- For each individual unit test generation result with "status" "SUCCESS", writing the corresponding unit test file content 
-  to the corresponding unit test file name in the output directory will be performed seperatly,
-  i.e ONE write_file_content tool call PER ONE unit tests generation result.
-
+- Critical Rule - For a given unit test generation result - 
+  You are allowed to call the write_file_content tool to write the content of the 
+  corresponding unit test file to Disk IF AND ONLY IF 
+  the corresponding unit test file was generated successfully i.e the "status" of the 
+  given unit test generation result is "SUCCESS". You MUST NEVER EVER brake this Rule.
+- Critical Rule - When you are allowed to call the write_file_content tool for a
+  given successfully generated unit test file then YOU call it ONCE and ONLY ONCE 
+  with the given unit test file. You MUST NEVER EVER brake this Rule.
 """)
 
 # ------------------------------------------------------------
