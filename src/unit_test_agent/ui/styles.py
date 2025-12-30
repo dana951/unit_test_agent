@@ -282,17 +282,17 @@ def get_report_styles() -> str:
             text-align: center;
         }
         
-        .status-success {
+        .report-table td.status-success {
             color: #79c0ff;
             max-width: 250px;
         }
         
-        .status-aborted {
+        .report-table td.status-aborted {
             color: #79c0ff;
             max-width: 250px;
         }
         
-        .status-other {
+        .report-table td.status-other {
             color: #79c0ff;
             max-width: 250px;
         }
