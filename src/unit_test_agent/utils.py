@@ -168,8 +168,30 @@ def create_unit_test_image(root_path: str) -> dict[str, str]:
                         "mode": "rw",
                     }
                 },
-                remove=True
+                remove=False,
+                detach=True
             )
+
+            logger.info(f"Waiting for container '{base_container.name}' " \
+                        f"[image: {base_image_name}] to finish installing the project package (uv pip install /project_root) ...")
+
+            # Wait for the container to finish and get the exit code
+            # wait() returns a dict, typically {'StatusCode': <int>}
+            wait_result = base_container.wait()
+            exit_code = wait_result.get('StatusCode')
+
+            # Get the container logs
+            logs_bytes = base_container.logs()
+            logs_str = logs_bytes.decode('utf-8')
+
+            logger.info(f"Execution in container '{base_container.name}' [image: {base_image_name}] finished with exit code: {exit_code}")
+            # ToDo - make this debug level
+            logger.info(f"Container '{base_container.name}' [image: {base_image_name}] logs:\n{logs_str}")
+            # If the exit code is not 0, then
+            # Do not commit the container to an image and raise an error
+            if exit_code != 0:
+                raise DockerException(f"Failed to install the project package in container: \
+                     '{base_container.name}' [image: {base_image_name}]. Exit code: {exit_code}, logs: {logs_str}")
 
             unit_test_image_name = f"unit-test-agent:{base_container.id[:12]}"
             unit_test_image_id = dc.commit_container(base_container, unit_test_image_name)
@@ -184,7 +206,7 @@ def create_unit_test_image(root_path: str) -> dict[str, str]:
 
         except DockerException as e:
             error_msg = f"Failed to create Docker image. Reason: {str(e)}"
-            logger.error(f"[DOCKER TOOL] {error_msg}")
+            logger.error(f"[DOCKER] {error_msg}")
             return {
                 "status": "error",
                 "message": error_msg,
@@ -207,3 +229,15 @@ def remove_docker_image(image_id: str) -> None:
     """
     with DockerClient() as dc:
         dc.remove_image(image_id)
+
+
+def pritty_print(message: str) -> None:
+    """
+    Pretty print a message.
+
+    Args:
+        message: The message to pretty print
+    """
+    logger.info("=" * 80)
+    logger.info(message)
+    logger.info("=" * 80)

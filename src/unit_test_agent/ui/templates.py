@@ -225,16 +225,16 @@ class ReportRenderer:
             python_file = self._format_file_path(result['python_file_path'])
             test_file = self._format_file_path(result.get('unit_test_file_name', 'N/A') or 'N/A', max_length=40)
             status_display = html.escape(result['status'].upper())
-            test_attempts = html.escape(result['test_attempts'])
-            review_attempts = html.escape(result['review_attempts'])
+            code_review_messages = html.escape(result['code_review_messages'])
+            test_run_messages = html.escape(result['test_run_messages'])
             
             html_content += f"""
                     <tr>
                         <td class="file-path">{python_file}</td>
                         <td class="{status_class}">{status_icon} {status_display}</td>
                         <td class="test-file">{test_file}</td>
-                        <td class="center">{test_attempts}</td>
-                        <td class="center">{review_attempts}</td>
+                        <td class="center">{code_review_messages}</td>
+                        <td class="center">{test_run_messages}</td>
                     </tr>
             """
         

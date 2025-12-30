@@ -9,7 +9,7 @@ import gradio as gr
 
 from ..agents.models import UnitTestAnalysisReport
 from ..logger import get_logger
-from ..utils import build_project_tree
+from ..utils import build_project_tree, pritty_print
 from ..workflow import Workflow
 from .javascript import get_file_selection_script
 from .templates import ReportRenderer, TreeRenderer
@@ -131,6 +131,30 @@ class UnitTestUI:
         
         return files, missing_paths
     
+    # def _format_results_for_report(self, results: UnitTestAnalysisReport) -> List[dict]:
+    #     """
+    #     Format workflow results into a list of dictionaries for report rendering.
+        
+    #     Args:
+    #         results: UnitTestAnalysisReport containing the results
+            
+    #     Returns:
+    #         List of formatted result dictionaries
+    #     """
+    #     debug_results = results.unit_test_generation_results_debug_info.unit_test_generation_results
+        
+    #     formatted_results = []
+    #     for result in debug_results:
+    #         formatted_results.append({
+    #             'python_file_path': result.python_file_path,
+    #             'status': result.status,
+    #             'unit_test_file_name': result.unit_test_file_name,
+    #             'test_attempts': f"{result.num_test_run_attempts.num_test_run_attempts}/{result.num_test_run_attempts.max_allowed_test_run_attempts}",
+    #             'review_attempts': f"{result.num_code_reviewer_attempts.num_code_review_attempts}/{result.num_code_reviewer_attempts.max_allowed_code_review_attempts}",
+    #         })
+        
+    #     return formatted_results
+
     def _format_results_for_report(self, results: UnitTestAnalysisReport) -> List[dict]:
         """
         Format workflow results into a list of dictionaries for report rendering.
@@ -149,8 +173,10 @@ class UnitTestUI:
                 'python_file_path': result.python_file_path,
                 'status': result.status,
                 'unit_test_file_name': result.unit_test_file_name,
-                'test_attempts': f"{result.num_test_run_attempts.num_test_run_attempts}/{result.num_test_run_attempts.max_allowed_test_run_attempts}",
-                'review_attempts': f"{result.num_code_reviewer_attempts.num_code_review_attempts}/{result.num_code_reviewer_attempts.max_allowed_code_review_attempts}",
+                'code_review_messages': f"Check if code review allowed message:{result.is_code_review_allowed_debug_info.message},\
+                    final code review status message:{result.get_code_review_status_debug_info.message}",
+                'test_run_messages': f"Check if test run allowed message:{result.is_test_run_allowed_debug_info.message},\
+                    final test run status message:{result.get_test_run_status_debug_info.message}"
             })
         
         return formatted_results
@@ -164,9 +190,7 @@ class UnitTestUI:
         """
         debug_results = results.unit_test_generation_results_debug_info.unit_test_generation_results
         
-        self.logger.info("=" * 80)
-        self.logger.info("🤖 UNIT TEST GENERATION RESULTS REPORT")
-        self.logger.info("=" * 80)
+        pritty_print("🤖 UNIT TEST GENERATION RESULTS REPORT")
         self.logger.info(f"Total files processed: {len(debug_results)}")
         
         if not debug_results:
@@ -174,16 +198,19 @@ class UnitTestUI:
             return
         
         for idx, result in enumerate(debug_results):
-            test_attempts = f"{result.num_test_run_attempts.num_test_run_attempts}/{result.num_test_run_attempts.max_allowed_test_run_attempts}"
-            review_attempts = f"{result.num_code_reviewer_attempts.num_code_review_attempts}/{result.num_code_reviewer_attempts.max_allowed_code_review_attempts}"
+            code_review_messages = f"Check if code review allowed message:{result.is_code_review_allowed_debug_info.message},\
+                    final code review status message:{result.get_code_review_status_debug_info.message}"
+            test_run_messages = f"Check if test run allowed message:{result.is_test_run_allowed_debug_info.message},\
+                    final test run status message:{result.get_test_run_status_debug_info.message}"
             
             self.logger.info("-" * 80)
             self.logger.info(f"Result #{idx + 1}/{len(debug_results)}")
             self.logger.info(f"  📄 Python File Path: {result.python_file_path}")
             self.logger.info(f"  📝 Status: {result.status.upper()}")
             self.logger.info(f"  🧪 Unit Test File Name: {result.unit_test_file_name if result.unit_test_file_name else 'N/A'}")
-            self.logger.info(f"  🔄 Test Run Attempts: {test_attempts}")
-            self.logger.info(f"  👁️  Code Review Attempts: {review_attempts}")
+            self.logger.info(f"  👁️  Code Review Messages: {code_review_messages}")
+            self.logger.info(f"  🔄 Test Run Messages: {test_run_messages}")
+            
         
         # Log summary statistics
         success_count = sum(1 for r in debug_results if r.status.lower() == 'success')

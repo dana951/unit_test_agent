@@ -41,8 +41,7 @@ class UnitTestRunnerDebugInfo(BaseModel):
     message: str = Field(description="The message of the unit test run operation")
     returncode: int = Field(description="The return code of the unit test run operation")
     command: list[str] = Field(description="The command used to run the unit test file")
-    stdout: str = Field(description="The standard output of the unit test run operation")
-    stderr: str = Field(description="The standard error of the unit test run operation")
+    output: str = Field(description="The output of the unit test run operation")
 
 
 class CodeReviewTestFunctionDetails(BaseModel):
@@ -59,54 +58,67 @@ class CodeReviewIssue(BaseModel):
     issue_fix_recommendation: str = Field(description="The DETAILED fix recommendation for the code review issue")
 
 
-class UnitTestCodeReviewerAttempts(BaseModel):
-    """Response containing the attempts of the unit test code review operation."""
-    is_code_review_max_attempts_reached: bool = Field(description="Whether the maximum number of code review attempts has been reached")
-    num_code_review_attempts: int = Field(description="The number of code review attempts")
-    max_allowed_code_review_attempts: int = Field(description="The maximum number of code review attempts allowed")
-    message: str = Field(description="The message of is_code_review_max_attempts_reached check")
+class UnitTestCodeReviewIsAllowedResponse(BaseModel):
+    """Response containing the is code review allowed operation response."""
+    # code_review_consecutive_attempts: int = Field(description="The code review consecutive attempts (including the current attempt) returned by the is code review allowed operation")
+    # code_review_progress_status: str = Field(description="The progress status of the code review process returned by the is code review allowed operation (e.g. 'INITIALIZED', 'IN_PROGRESS', 'EXCEEDED_MAX_ALLOWED')")
+    # is_code_review_allowed: bool = Field(description="Whether the code review is allowed returned by the is code review allowed operation (e.g. True, False)")
+    message: str = Field(description="The message returned by the is code review allowed operation")
+
+
+class UnitTestCodeReviewGetStatusResponse(BaseModel):
+    """Response containing the get code review status operation response."""
+    # status: str = Field(description="The status returned by the get code review status operation (e.g. 'APPROVED', 'NOT_APPROVED', 'ABORTED')")
+    message: str = Field(description="The message returned by the get code review status operation")
 
 
 class UnitTestCodeReviewerReport(BaseModel):
     """Response containing the code review results of the unit test file."""
-    status: str = Field(description="The status of the unit test code review operation. \
-    Possible values are: 'success' (if no code review issues were found), 'error' (if code review issues were found),\
-         'BLOCKED' (if the maximum number of code review attempts has been reached)")
-    code_review_results: list[CodeReviewIssue] = Field(description="The code review results of the unit test file, 'N/A' if the status is 'BLOCKED'")
-    num_code_reviewer_attempts_debug_info: UnitTestCodeReviewerAttempts = Field(description="The debug information of the number of code review attempts")
+    status: str = Field(description="The status of the unit test code review operation.\
+         'ABORTED' if code review operation is NOT ALLOWED or the status returned by the get code review status operation\
+             (e.g. 'APPROVED', 'NOT_APPROVED', 'ABORTED'")
+    code_review_results: list[CodeReviewIssue] = Field(description="The code review results of the unit test file, 'N/A' if the status is 'ABBORTED'")
+    is_code_review_allowed_debug_info: UnitTestCodeReviewIsAllowedResponse = Field(description="The debug information of the is code review allowed operation")
+    get_code_review_status_debug_info: UnitTestCodeReviewGetStatusResponse = Field(description="The debug information of the get code review status operation")
 
 
-class UnitTestRunnerAttempts(BaseModel):
-    """Response containing the detailed report of the unit test run operation."""
-    is_test_run_max_attempts_reached: bool = Field(description="Whether the maximum number of test runs attempts has been reached")
-    num_test_run_attempts: int = Field(description="The number of test run attempts")
-    max_allowed_test_run_attempts: int = Field(description="The maximum number of test runs allowed")
-    message: str = Field(description="The message of the is_test_run_max_attempts_reached check")
+class UnitTestRunnerGetStatusResponse(BaseModel):
+    """Response containing the get test run status operation response."""
+    # status: str = Field(description="The status returned by the get test run status operation (e.g. 'ABORTED', 'PASSED', 'FAILED')")
+    message: str = Field(description="The message returned by the get test run status operation")
+
+
+class UnitTestRunnerIsAllowedResponse(BaseModel):
+    """Response containing the is test run allowed operation response."""
+    # is_test_run_allowed: bool = Field(description="Whether the test run is allowed returned by the is test run allowed operation (e.g. True, False)")
+    message: str = Field(description="The message returned by the is test run allowed operation")
 
 
 class UnitTestRunnerReport(BaseModel):
     """Response containing the detailed report of the unit test run operation."""
     unit_test_file_name: str = Field(description="The unit test file name")
-    status: str = Field(description="The status of the unit test run operation. Possible values are:\
-         'success' (if no failed tests were found), 'error' (if failed tests were found),\
-             'BLOCKED' (if the maximum number of test runs attempts has been reached)")
-    failed_tests_report: FailedUnitTestReport = Field(description="The report of the unit test runner operation, 'N/A' if the status is 'BLOCKED'")
-    is_unexpected_error: bool = Field(description="Whether the unit test run operation encountered an unexpected error, 'N/A' if the status is 'BLOCKED'")
-    unit_test_run_debug_info: UnitTestRunnerDebugInfo = Field(description="The debug information of the unit test run operation, 'N/A' if the status is 'BLOCKED'")
-    num_test_run_attempts_debug_info: UnitTestRunnerAttempts = Field(description="The debug information of the test run attempts")
+    status: str = Field(description="The status of the unit test run operation.\
+         'ABORTED' if test run operation is NOT ALLOWED or the status returned by the get test run status operation\
+             (e.g. 'PASSED', 'FAILED', 'ABORTED'")
+    failed_tests_report: FailedUnitTestReport = Field(description="The report of the unit test runner operation, 'N/A' if the status is 'ABBORTED'")
+    unit_test_run_debug_info: UnitTestRunnerDebugInfo = Field(description="The debug information of the unit test run operation, 'N/A' if the status is 'ABBORTED'")
+    is_test_run_allowed_debug_info: UnitTestRunnerIsAllowedResponse = Field(description="The debug information of the is test run allowed operation")
+    get_test_run_status_debug_info: UnitTestRunnerGetStatusResponse = Field(description="The debug information of the get test run status operation")
 
 
 class UnitTestResult(BaseModel):
     """Response containing the unit test file name and the unit test file content 
        and the Python file path that the unit tests are generated for."""
-    status: str = Field(description="The status of the unit test run operation.\
-        Possible values are: 'success' (if code review pass AND if no failed tests were found in the unit test run operation),\
-            BLOCKED' (if the maximum number of code review attempts has been reached OR if the maximum number of test runs attempts has been reached)")
+    status: str = Field(description="The status of the unit test generation operation.\
+        Possible values are: 'success' (if and ONLY if code review 'APPROVED' AND the unit test run operation 'PASSED'),\
+            'ABBORTED' (if code review 'ABBORTED' or test run operation 'ABBORTED')")
     unit_test_file_name: str = Field(description="The unit test file name")
-    unit_test_file_content: str = Field(description="The unit test file content OR 'N/A' if the 'status' is 'BLOCKED'")
+    unit_test_file_content: str = Field(description="The unit test file content OR 'N/A' if the 'status' is 'ABBORTED'")
     python_file_path: str = Field(description="The Python file path that the unit tests are generated for")
-    num_test_run_attempts: UnitTestRunnerAttempts = Field(description="The information of the test run attempts")
-    num_code_reviewer_attempts: UnitTestCodeReviewerAttempts = Field(description="The information of the number of code review attempts")
+    is_test_run_allowed_debug_info: UnitTestRunnerIsAllowedResponse = Field(description="The debug information of the is test run allowed operation")
+    get_test_run_status_debug_info: UnitTestRunnerGetStatusResponse = Field(description="The debug information of the get test run status operation")
+    is_code_review_allowed_debug_info: UnitTestCodeReviewIsAllowedResponse = Field(description="The debug information of the is code review allowed operation")
+    get_code_review_status_debug_info: UnitTestCodeReviewGetStatusResponse = Field(description="The debug information of the get code review status operation")
 
 
 class UnitTestGenerationResults(BaseModel):
@@ -121,13 +133,12 @@ class UnitTestAnalyzerResult(BaseModel):
     unit_test_file_name: str = Field(description="The unit test file name")
     status: str = Field(description="The status of the unit test analysis operation.\
         Possible values are: 'success' (if unit test file was generated successfully and saved to the output directory) OR\
-                'BLOCKED' (if the maximum number of code review attempts has been reached OR\
-                    if the maximum number of test runs attempts has been reached)")
+                'ABBORTED' (if the status of the unit test generation operation is 'ABBORTED')")
     
 
 class UnitTestAnalysisReport(BaseModel):
     """Response containing the unit test analysis report for all the python files."""
-    unit_test_analysis_report: list[UnitTestAnalyzerResult] = Field(description="The analysis report of the All the unit test results for\
+    unit_test_analysis_report: list[UnitTestAnalyzerResult] = Field(description="The analysis report of All the unit test results for\
         ALL the python files")
     unit_test_generation_results_debug_info: UnitTestGenerationResults = Field(description="The debug information of the unit test\
         generation results for all the python files")

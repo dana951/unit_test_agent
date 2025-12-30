@@ -32,11 +32,10 @@ RUN uv venv && \
 # Using "echo" instead of "heredocs" due to docker SDK (v7.1.0) Heredocs Open issue- 
 # https://github.com/docker/docker-py/issues/3246
 RUN echo "#!/bin/sh" > entrypoint.sh && \
-    echo "set -e" >> entrypoint.sh && \
+    echo "set -xe" >> entrypoint.sh && \
     # python root project will be bind mounted to /project_root in the container
     echo "uv pip install /project_root" >> entrypoint.sh && \
-    echo "echo \"Container setup complete. Virtual environment at .venv\"" >> entrypoint.sh && \
-    echo "while true; do sleep 1; done" >> entrypoint.sh
+    echo "echo \"Container setup complete. Virtual environment at .venv\"" >> entrypoint.sh
 
 RUN chmod +x entrypoint.sh
 

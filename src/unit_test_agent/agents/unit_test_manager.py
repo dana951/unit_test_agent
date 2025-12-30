@@ -26,8 +26,11 @@ from .tools import (build_project_structure_tree,
                     read_file_content,
                     write_file_content,
                     run_unit_test,
-                    is_test_run_max_attempts_reached,
-                    is_code_review_max_attempts_reached)
+                    is_code_review_allowed,
+                    is_test_run_allowed,
+                    get_code_review_status,
+                    get_test_run_status
+                    )
 from ..logger import get_logger
 
 
@@ -61,7 +64,7 @@ class UnitTestManager:
             name="Unit Test Runner",
             instructions=UNIT_TEST_RUNNER_AGENT_SYSTEM_PROMPT,
             model=self.model_unit_test,
-            tools=[is_test_run_max_attempts_reached, run_unit_test],
+            tools=[is_test_run_allowed, get_test_run_status, run_unit_test],
             output_type=UnitTestRunnerReport
         )
         unit_test_runner_tool = \
@@ -74,7 +77,7 @@ class UnitTestManager:
             name="Unit Test Code Reviewer",
             instructions=UNIT_TEST_CODE_REVIEWER_AGENT_SYSTEM_PROMPT,
             model=self.model_code_review,
-            tools=[is_code_review_max_attempts_reached],
+            tools=[is_code_review_allowed, get_code_review_status],
             output_type=UnitTestCodeReviewerReport
         )
 
@@ -249,7 +252,7 @@ class UnitTestManager:
 
         with trace(trace_name, trace_id=trace_id):
             self.logger.debug(f'[Unit Test Manager] Starting Runner.run with trace_name={trace_name}')
-            result = await Runner.run(self._manager_agent, prompt, max_turns=11)
+            result = await Runner.run(self._manager_agent, prompt, max_turns=15)
             self.logger.debug(f'[Unit Test Manager] Completed Runner.run')
             return result.final_output
 

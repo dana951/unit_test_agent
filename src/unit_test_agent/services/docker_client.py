@@ -61,7 +61,7 @@ class DockerClient:
             raise DockerException(f"Dockerfile not found: {dockerfile}")
 
         buildargs["BASE_IMAGE"] = base_image
-        self.logger.info(f"[DOCKER] Building image '{tag}', with buildargs: {buildargs}")
+        self.logger.info(f" [DOCKER] Building image '{tag}', with buildargs: {buildargs}")
 
       
         try:
@@ -74,7 +74,7 @@ class DockerClient:
                 forcerm=True
             )
             image_short_id = image.short_id.split(':')[-1][:12]
-            self.logger.info(f"[DOCKER] Image '{tag}' built successfully. Image ID: {image_short_id}")
+            self.logger.info(f" [DOCKER] Image '{tag}' built successfully. Image ID: {image_short_id}")
             self._log_build_output(logs)
         except (DockerException, TypeError) as e:
             raise DockerException(f"Failed to build image '{tag}'. Exception: {str(e)}, Exception type: {type(e).__name__}")
@@ -139,6 +139,8 @@ class DockerClient:
         self.logger.info(f"[DOCKER] Committing container '{container.name}' to image '{image_name}'")
         try:
             image = container.commit(repository=image_name)
+            image_short_id = image.short_id.split(':')[-1][:12]
+            self.logger.info(f"[DOCKER] Container '{container.name}' committed to image '{image_name}' successfully. Image ID: {image_short_id}")
         except DockerException as e:
             raise DockerException(f"Failed to commit container '{container.name}'. Exception: {str(e)}, Exception type: {type(e).__name__}")
         return image.id
@@ -154,12 +156,11 @@ class DockerClient:
         """
         container = None
         try:
-            container = self.client.containers.get(container_id)
             container_short_id = container_id[:12]
-            if not force:
-                self.logger.info(f"[DOCKER] Stopping container '{container.name}...")
-                container.stop()
-            self.logger.info(f"[DOCKER] Removing container '{container.name}'...")
+            container = self.client.containers.get(container_id)
+            image_id = container.image.id
+
+            self.logger.info(f"[DOCKER] Removing container '{container.name}'  [image id: {image_id}], with force set to: {force}...")
             container.remove(force=force)
             self.logger.info(f"[DOCKER] Container '{container.name} removed successfully")
         except DockerException as e:
