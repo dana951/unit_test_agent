@@ -4,7 +4,7 @@ from typing import List, Optional
 
 from .agents.unit_test_manager import UnitTestManager
 from .logger import get_logger
-from .agents import build_manager_agent_user_prompt
+from .agents import build_manager_agent_user_prompt, reset_memory
 from .utils import create_unit_test_image, remove_docker_image, pritty_print
 
 
@@ -36,6 +36,8 @@ class Workflow:
         self.base_image_name = result.get("base_image_name")
 
         if result.get("status") == "success":
+            self.logger.info("[MEMORY] Resetting State for Code Review and Test Run Attempts")
+            reset_memory()
             self.is_ready = True
             setup_message = " ⚙️  WORKFLOW SETUP END"
         else:

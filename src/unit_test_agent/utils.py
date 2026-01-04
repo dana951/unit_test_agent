@@ -31,7 +31,7 @@ def build_project_tree(root_path: str) -> dict | None:
         A nested dictionary representing the python project tree structure
     """
     root = Path(root_path)
-    exclude = {"__pycache__", ".git", ".venv"}
+    exclude = {"__pycache__", "__init__.py", "build", "dist", "tests"}
 
     def build_node(path: Path) -> dict | None:
         if path.name.startswith('.') or path.name in exclude:

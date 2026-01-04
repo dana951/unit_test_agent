@@ -16,8 +16,8 @@ from ..utils import build_project_tree, pritty_print
 from ..logger import get_logger
 from .memory import (code_review_state_management,
                      test_run_state_management,
-                     MAX_TEST_RUNS,
-                     MAX_CONSECUTIVE_CODE_REVIEWS)
+                     get_max_test_runs,
+                     get_max_consecutive_code_reviews)
 from ..services.docker_client import DockerClient
 logger = get_logger(__name__)
 
@@ -259,7 +259,7 @@ def is_code_review_allowed(test_file_name: str) -> dict[str, bool]:
     """
 
     # Allowed at least one code review attempt
-    max_code_review_consecutive_attempts_allowed = max(1, MAX_CONSECUTIVE_CODE_REVIEWS)
+    max_code_review_consecutive_attempts_allowed = max(1, get_max_consecutive_code_reviews())
     # Initializing The code Review State Management for the given test file, 
     # at least one code review attempt is allowed
     # For a Single Code Review attempt - 
@@ -338,7 +338,7 @@ def is_test_run_allowed(test_file_name: str) -> dict[str, bool]:
     """
 
     # Allowed at least one test run
-    max_test_runs_allowed = max(1, MAX_TEST_RUNS)
+    max_test_runs_allowed = max(1, get_max_test_runs())
 
     # Verify Code Review Approved vefore run tests
     if test_file_name not in code_review_state_management:
@@ -493,9 +493,11 @@ def get_code_review_status(test_file_name: str, is_issues_found: bool, unique_co
     code_review_consecutive_attempts = code_review_state_management[test_file_name]['code_review_consecutive_attempts']
     code_review_remaining_attempts = code_review_state_management[test_file_name]['code_review_remaining_attempts']
 
-    if code_review_consecutive_attempts < max(1, MAX_CONSECUTIVE_CODE_REVIEWS):
+    max_code_review_consecutive_attempts_allowed = max(1, get_max_consecutive_code_reviews())
+
+    if code_review_consecutive_attempts < max_code_review_consecutive_attempts_allowed:
         status = "NOT_APPROVED" if is_issues_found else "APPROVED"
-    elif code_review_consecutive_attempts == MAX_CONSECUTIVE_CODE_REVIEWS:
+    elif code_review_consecutive_attempts == max_code_review_consecutive_attempts_allowed:
         # last attempt
         status = "ABORTED" if is_issues_found else "APPROVED"
         # if Wrong LLM behavior
@@ -579,9 +581,11 @@ def get_test_run_status(test_file_name: str, returncode: int, unique_test_run_id
     test_runs_attempts = test_run_state_management[test_file_name]['test_runs_attempts']
     test_runs_remaining_attempts = test_run_state_management[test_file_name]['test_runs_remaining_attempts']
 
-    if test_runs_attempts < max(1, MAX_TEST_RUNS):
+    max_test_runs_allowed = max(1, get_max_test_runs())
+
+    if test_runs_attempts < max_test_runs_allowed:
         status = "FAILED" if returncode != 0 else "PASSED"
-    elif test_runs_attempts == MAX_TEST_RUNS:
+    elif test_runs_attempts == max_test_runs_allowed:
         # last attempt
         status = "ABORTED" if returncode != 0 else "PASSED"
         # if Wrong LLM behavior

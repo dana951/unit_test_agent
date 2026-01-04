@@ -7,7 +7,7 @@ from typing import List
 
 import gradio as gr
 
-from ..agents import reset_memory, UnitTestAnalysisReport
+from ..agents import UnitTestAnalysisReport
 from ..logger import get_logger
 from ..utils import build_project_tree, pritty_print
 from ..workflow import Workflow
@@ -239,7 +239,6 @@ class UnitTestUI:
         try:
             with Workflow(root_path=self.root_dir, file_paths=files, output_dir=self.output_dir) as wf:
                 if wf.is_ready:
-                    reset_memory()
                     results = asyncio.run(wf.run_workflow())
                     report_html = self._workflow_report(results)
                     return warning_msg + report_html if warning_msg else report_html
