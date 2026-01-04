@@ -272,7 +272,7 @@ Based on the _LLM providers_ you set, you must configure the corresponding envir
 - [Infrastructure (Docker Image Lifecycle Management)](#infrastructure-docker-image-lifecycle-management)
 - [Project Structure](#project-structure)
 - [Limitations & Future Improvements](#limitations--future-improvements)
-- [Tested With](#tested-with)
+- [Tested Providers](#tested-providers)
 - [Known Issues](#known-issues)
 
 
