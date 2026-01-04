@@ -242,6 +242,13 @@ def get_report_styles() -> str:
         .report-table th.center {
             text-align: center;
         }
+
+        .report-table th.header {
+            text-align: left;
+            color: #ffa657;
+            font-weight: 600;
+            border-bottom: 2px solid #30363d;
+        }
         
         .report-table tbody tr {
             border-bottom: 1px solid #30363d;
@@ -267,6 +274,7 @@ def get_report_styles() -> str:
         }
         
         .report-table td.test-file {
+            color: #79c0ff;
             max-width: 250px;
         }
         
@@ -274,19 +282,19 @@ def get_report_styles() -> str:
             text-align: center;
         }
         
-        .status-success {
-            color: #7ee787;
-            font-weight: 500;
+        .report-table td.status-success {
+            color: #79c0ff;
+            max-width: 250px;
         }
         
-        .status-blocked {
-            color: #f85149;
-            font-weight: 500;
+        .report-table td.status-aborted {
+            color: #79c0ff;
+            max-width: 250px;
         }
         
-        .status-other {
-            color: #ffa657;
-            font-weight: 500;
+        .report-table td.status-other {
+            color: #79c0ff;
+            max-width: 250px;
         }
         
         .empty-message {

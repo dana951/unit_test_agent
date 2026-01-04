@@ -4,8 +4,8 @@ from typing import List, Optional
 
 from .agents.unit_test_manager import UnitTestManager
 from .logger import get_logger
-from .agents import build_manager_agent_user_prompt
-from .utils import create_unit_test_image, remove_docker_image
+from .agents import build_manager_agent_user_prompt, reset_memory
+from .utils import create_unit_test_image, remove_docker_image, pritty_print
 
 
 class Workflow:
@@ -27,7 +27,7 @@ class Workflow:
 
 
     def __enter__(self):
-        self.logger.info("Starting Workflow setup...")
+        pritty_print(" ⚙️  WORKFLOW SETUP START")
         result = create_unit_test_image(self.root_path)
         self.message = result.get("message")
         self.base_image_id = result.get("base_image_id")
@@ -36,16 +36,21 @@ class Workflow:
         self.base_image_name = result.get("base_image_name")
 
         if result.get("status") == "success":
+            self.logger.info("[MEMORY] Resetting State for Code Review and Test Run Attempts")
+            reset_memory()
             self.is_ready = True
-            self.logger.info("Workflow setup completed")
+            setup_message = " ⚙️  WORKFLOW SETUP END"
         else:
-            self.logger.error("Workflow setup failed")
+            setup_message = " ⚙️  WORKFLOW SETUP FAILED"
+
+        self.logger.info(f"[WORKFLOW SETUP] setup details: {result}")
+        pritty_print(setup_message)
         return self
 
     def __exit__(self, exc_type, exc_value, traceback):
-        self.logger.info("Starting Workflow teardown...")
+        pritty_print(" ⚙️  WORKFLOW TEARDOWN START")
         self._clean_up()
-        self.logger.info("Workflow teardown completed")
+        pritty_print(" ⚙️  WORKFLOW TEARDOWN END")
 
     def _clean_up(self):
         for image in [self.unit_test_image_name, self.base_image_name]:
@@ -59,7 +64,7 @@ class Workflow:
         Returns:
             Dictionary with results for each file
         """
-        self.logger.info(f"Starting workflow for {len(self.file_paths)} file(s)")
+        pritty_print(f" 🤖  UNIT TEST WORKFLOW START for {len(self.file_paths)} file(s)")
         
         # Build user prompt with all necessary information
         manager_user_prompt = build_manager_agent_user_prompt(self.root_path, self.output_dir, self.file_paths, self.unit_test_image_id)
@@ -67,5 +72,5 @@ class Workflow:
         # Execute manager agent
         result = await self.manager.run(manager_user_prompt, "UNIT_TEST_WORKFLOW")
         
-        self.logger.info("Workflow completed")
+        pritty_print(" 🤖  UNIT TEST WORKFLOW END")
         return result

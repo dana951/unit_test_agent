@@ -157,7 +157,7 @@ class ReportRenderer:
         Get CSS class and icon for a status.
         
         Args:
-            status: Status string (success, blocked, etc.)
+            status: Status string (success, aborted, etc.)
             
         Returns:
             Tuple of (CSS class, icon emoji)
@@ -165,8 +165,8 @@ class ReportRenderer:
         status_lower = status.lower()
         if status_lower == 'success':
             return ("status-success", "✅")
-        elif status_lower == 'blocked':
-            return ("status-blocked", "🚫")
+        elif status_lower == 'aborted':
+            return ("status-aborted", "❌")
         else:
             return ("status-other", "⚠️")
     
@@ -210,11 +210,9 @@ class ReportRenderer:
             <table class="report-table">
                 <thead>
                     <tr>
-                        <th>Python File</th>
-                        <th>Status</th>
-                        <th>Test File</th>
-                        <th class="center">Test Run Attempts</th>
-                        <th class="center">Code Review Attempts</th>
+                        <th class="header">Python File</th>
+                        <th class="header">Status</th>
+                        <th class="header">Test File</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -223,18 +221,14 @@ class ReportRenderer:
         for idx, result in enumerate(results):
             status_class, status_icon = self._get_status_class(result['status'])
             python_file = self._format_file_path(result['python_file_path'])
-            test_file = self._format_file_path(result.get('unit_test_file_name', 'N/A') or 'N/A', max_length=40)
+            test_file = self._format_file_path(result['unit_test_file_name'], max_length=40)
             status_display = html.escape(result['status'].upper())
-            test_attempts = html.escape(result['test_attempts'])
-            review_attempts = html.escape(result['review_attempts'])
             
             html_content += f"""
                     <tr>
                         <td class="file-path">{python_file}</td>
                         <td class="{status_class}">{status_icon} {status_display}</td>
                         <td class="test-file">{test_file}</td>
-                        <td class="center">{test_attempts}</td>
-                        <td class="center">{review_attempts}</td>
                     </tr>
             """
         

@@ -7,9 +7,9 @@ from typing import List
 
 import gradio as gr
 
-from ..agents.models import UnitTestAnalysisReport
+from ..agents import UnitTestAnalysisReport
 from ..logger import get_logger
-from ..utils import build_project_tree
+from ..utils import build_project_tree, pritty_print
 from ..workflow import Workflow
 from .javascript import get_file_selection_script
 from .templates import ReportRenderer, TreeRenderer
@@ -130,7 +130,7 @@ class UnitTestUI:
         self.logger.debug(f"folders: {folders}")
         
         return files, missing_paths
-    
+
     def _format_results_for_report(self, results: UnitTestAnalysisReport) -> List[dict]:
         """
         Format workflow results into a list of dictionaries for report rendering.
@@ -141,16 +141,15 @@ class UnitTestUI:
         Returns:
             List of formatted result dictionaries
         """
-        debug_results = results.unit_test_generation_results_debug_info.unit_test_generation_results
+        debug_results = results.unit_test_analysis_report
         
         formatted_results = []
+
         for result in debug_results:
             formatted_results.append({
                 'python_file_path': result.python_file_path,
                 'status': result.status,
-                'unit_test_file_name': result.unit_test_file_name,
-                'test_attempts': f"{result.num_test_run_attempts.num_test_run_attempts}/{result.num_test_run_attempts.max_allowed_test_run_attempts}",
-                'review_attempts': f"{result.num_code_reviewer_attempts.num_code_review_attempts}/{result.num_code_reviewer_attempts.max_allowed_code_review_attempts}",
+                'unit_test_file_name': result.unit_test_file_name
             })
         
         return formatted_results
@@ -162,11 +161,9 @@ class UnitTestUI:
         Args:
             results: UnitTestAnalysisReport containing the results
         """
-        debug_results = results.unit_test_generation_results_debug_info.unit_test_generation_results
+        debug_results = results.unit_test_analysis_report
         
-        self.logger.info("=" * 80)
-        self.logger.info("🤖 UNIT TEST GENERATION RESULTS REPORT")
-        self.logger.info("=" * 80)
+        pritty_print("🤖 UNIT TEST GENERATION RESULTS REPORT")
         self.logger.info(f"Total files processed: {len(debug_results)}")
         
         if not debug_results:
@@ -174,26 +171,22 @@ class UnitTestUI:
             return
         
         for idx, result in enumerate(debug_results):
-            test_attempts = f"{result.num_test_run_attempts.num_test_run_attempts}/{result.num_test_run_attempts.max_allowed_test_run_attempts}"
-            review_attempts = f"{result.num_code_reviewer_attempts.num_code_review_attempts}/{result.num_code_reviewer_attempts.max_allowed_code_review_attempts}"
-            
             self.logger.info("-" * 80)
             self.logger.info(f"Result #{idx + 1}/{len(debug_results)}")
             self.logger.info(f"  📄 Python File Path: {result.python_file_path}")
             self.logger.info(f"  📝 Status: {result.status.upper()}")
-            self.logger.info(f"  🧪 Unit Test File Name: {result.unit_test_file_name if result.unit_test_file_name else 'N/A'}")
-            self.logger.info(f"  🔄 Test Run Attempts: {test_attempts}")
-            self.logger.info(f"  👁️  Code Review Attempts: {review_attempts}")
+            self.logger.info(f"  🧪 Unit Test File Name: {result.unit_test_file_name}")
+            
         
         # Log summary statistics
         success_count = sum(1 for r in debug_results if r.status.lower() == 'success')
-        blocked_count = sum(1 for r in debug_results if r.status.lower() == 'blocked')
-        other_count = len(debug_results) - success_count - blocked_count
+        aborted_count = sum(1 for r in debug_results if r.status.lower() == 'aborted')
+        other_count = len(debug_results) - success_count - aborted_count
         
         self.logger.info("-" * 80)
         self.logger.info("📈 SUMMARY STATISTICS")
         self.logger.info(f"  ✅ Success: {success_count}")
-        self.logger.info(f"  🚫 Blocked: {blocked_count}")
+        self.logger.info(f"  ❌ Aborted: {aborted_count}")
         if other_count > 0:
             self.logger.info(f"  ⚠️  Other: {other_count}")
         self.logger.info("=" * 80)
