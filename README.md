@@ -250,12 +250,16 @@ The workflow uses agent-specific environment variables that allow you to configu
 **Purpose**: Simple tasks that don't require complex reasoning.  
 **Recommendation**: Use cost-efficient model with adequate capability.
 
+> **Note**: `gpt-5` is **not supported** for Supporting Agents because the Unit Test Analyzer (handoff agent) uses this configuration, and the handoff mechanism does not support `gpt-5`. See [Handoff](#Handoff) section for details.
+
 **Important**: If `SUPPORTING_AGENTS_PROVIDER` is not set, supporting agents will use the `Unit Test Generator` configuration (shared configuration). This provides a simple default setup while allowing cost optimization when needed.
 
 **OPTIONAL Environment Variables:**
 
 - `MAX_CONSECUTIVE_CODE_REVIEWS`: Maximum consecutive code review attempts allowed after each unit test code modification (default: 3) (Optional)
 - `MAX_TEST_RUNS`: Maximum test run attempts allowed (default: 3) (Optional)
+- `MAX_TURNS`: The maximum number of turns to run the agent for. A turn is defined as one AI invocation (including any   
+               tool calls that might occur) (default: 15) (Optional)
    
 > **Note**: See the [Evaluator-Optimizer Pattern Details](#evaluator-optimizer-pattern-details) section for a detailed explanation of how these variables control the iterative refinement process.
 
@@ -314,7 +318,7 @@ By default, when an agent hands off a conversation to another specialized agent,
 The workflow removes the full conversation history, keeping only the Orchestrator’s final structured results (`UnitTestGenerationResults`).
 These structured results are then repackaged into a single, clear user prompt that is sent to the Analyzer agent so it knows exactly what to analyze and where to write the outputs.
 
-> **Note**: According to OpenAI Agents SDK [GitHub repo filtering Example](https://github.com/openai/openai-agents-python/blob/main/examples/handoffs/message_filter.py) - when using `gpt-5`, removing some of the items from the conversation history could break things, so this filtering is done only for other models. (Currently `gpt-5` is not supported in the Unit Test AI Agent Workflow, support might be added in the future)
+> **⚠️ Important**: According to OpenAI Agents SDK [GitHub repo filtering Example](https://github.com/openai/openai-agents-python/blob/main/examples/handoffs/message_filter.py), when using `gpt-5`, removing some of the items from the conversation history could break things, so this filtering is done only for other models.
 
 ## Agent Roles & Responsibilities
 
@@ -664,7 +668,14 @@ unit_test_agent/
 4. **Test File Overwrite Behavior**: The workflow currently supports generating new unit test files from scratch only. It does not support updating existing unit test files. If a unit test file (e.g., `test_foo.py`) already exists in the `tests/` directory, running the workflow on the corresponding source file (`foo.py`) will **overwrite** the existing test file with a newly generated one, rather than updating or merging with the existing tests.
 
 5. **Duplicate File Name Handling**: The system does not support multiple Python files with the same name in different directories. Since generated test files are placed directly in the `tests/` folder (e.g., `tests/test_file1.py`), if two source files named `file1.py` exist in different paths, both would generate `test_file1.py` in the same location, causing one to overwrite the other.
-6. `gpt-5` - Currently not supported, for more details refer to the Note regarding `gpt-5` in the [Handoff](#Handoff) section.
+
+6. **`gpt-5` Model Limitation**: `gpt-5` is not supported for agents involved in the handoff mechanism:
+   - **Supporting Agents** (if `SUPPORTING_AGENTS_PROVIDER` is set) - because Unit Test Analyzer uses this configuration
+   - **Unit Test Generator** (if `SUPPORTING_AGENTS_PROVIDER` is not set) - because Unit Test Analyzer falls back to this configuration
+   
+   This limitation exists because the handoff mechanism (Unit Test Manager → Unit Test Analyzer) uses conversation history filtering that is incompatible with `gpt-5`. For more details, refer to the [Handoff](#Handoff) section.
+   
+   **Note**: `gpt-5` can still be used for **Code Reviewer** configuration, as it is not involved in the handoff mechanism.
 
 ### Future Improvements
 

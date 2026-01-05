@@ -35,6 +35,8 @@ from .tools import (build_project_structure_tree,
 from ..logger import get_logger
 from ..utils import set_openai_api_key_if_needed
 
+DEFAULT_MAX_TURNS = 15
+
 
 class UnitTestManager:
     """Manager agent that orchestrates unit test generation using specialized agents as tools."""
@@ -308,8 +310,9 @@ class UnitTestManager:
         self.logger.info(f'[Unit Test Manager] trace: https://platform.openai.com/logs/trace?trace_id={trace_id}')
 
         with trace(trace_name, trace_id=trace_id):
-            self.logger.debug(f'[Unit Test Manager] Starting Runner.run with trace_name={trace_name}')
-            result = await Runner.run(self._manager_agent, prompt, max_turns=15)
+            max_turns = int(os.getenv("MAX_TURNS", DEFAULT_MAX_TURNS))
+            self.logger.debug(f'[Unit Test Manager] Starting Runner.run with trace_name={trace_name}, max_turns={max_turns}')
+            result = await Runner.run(self._manager_agent, prompt, max_turns=max_turns)
             self.logger.debug(f'[Unit Test Manager] Completed Runner.run')
             return result.final_output
 
