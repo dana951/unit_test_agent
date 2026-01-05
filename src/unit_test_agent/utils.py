@@ -90,32 +90,121 @@ def verify_pyproject_toml(root_path: Path) -> tuple[bool, str | None]:
 
 
 def verify_env_vars_exist() -> tuple[bool, str]:
-    """Verify that the required environment variables exist."""
-
-    message = ""
-    unit_test_provider = os.getenv("UNIT_TEST_LLM_PROVIDER")
-    code_review_provider = os.getenv("CODE_REVIEW_LLM_PROVIDER")
-
-    if not unit_test_provider or not code_review_provider:
-        message = f"Error: Missing Required Environment Variables: UNIT_TEST_LLM_PROVIDER and/or CODE_REVIEW_LLM_PROVIDER"
+    """Verify that the required environment variables exist.
+    
+    Required environment variables:
+    - UNIT_TEST_GENERATOR_PROVIDER: Provider name
+    - UNIT_TEST_GENERATOR_MODEL: Model identifier
+    - UNIT_TEST_GENERATOR_API_KEY: API key for the provider
+    - UNIT_TEST_GENERATOR_BASE_URL: Base URL (required for non-OpenAI providers only)
+    
+    - CODE_REVIEWER_PROVIDER: Provider name
+    - CODE_REVIEWER_MODEL: Model identifier
+    - CODE_REVIEWER_API_KEY: API key for the provider
+    - CODE_REVIEWER_BASE_URL: Base URL (required for non-OpenAI providers only)
+    
+    Optional environment variables (if SUPPORTING_AGENTS_PROVIDER is set, all are required):
+    - SUPPORTING_AGENTS_PROVIDER: Provider name for supporting agents
+    - SUPPORTING_AGENTS_MODEL: Model identifier for supporting agents
+    - SUPPORTING_AGENTS_API_KEY: API key for the provider
+    - SUPPORTING_AGENTS_BASE_URL: Base URL (required for non-OpenAI providers only)
+    
+    If SUPPORTING_AGENTS_PROVIDER is not set, supporting agents will use UNIT_TEST_GENERATOR configuration.
+    """
+    missing_vars = []
+    
+    # Check Unit Test Generator configuration
+    unit_test_provider = os.getenv("UNIT_TEST_GENERATOR_PROVIDER")
+    if not unit_test_provider:
+        missing_vars.append("UNIT_TEST_GENERATOR_PROVIDER")
+    else:
+        unit_test_model = os.getenv("UNIT_TEST_GENERATOR_MODEL")
+        unit_test_api_key = os.getenv("UNIT_TEST_GENERATOR_API_KEY")
+        unit_test_base_url = os.getenv("UNIT_TEST_GENERATOR_BASE_URL")
+        
+        if not unit_test_model:
+            missing_vars.append("UNIT_TEST_GENERATOR_MODEL")
+        if not unit_test_api_key:
+            missing_vars.append("UNIT_TEST_GENERATOR_API_KEY")
+        # Base URL is required for non-OpenAI providers
+        if unit_test_provider.lower() != "openai" and not unit_test_base_url:
+            missing_vars.append("UNIT_TEST_GENERATOR_BASE_URL")
+    
+    # Check Code Reviewer configuration
+    code_review_provider = os.getenv("CODE_REVIEWER_PROVIDER")
+    if not code_review_provider:
+        missing_vars.append("CODE_REVIEWER_PROVIDER")
+    else:
+        code_review_model = os.getenv("CODE_REVIEWER_MODEL")
+        code_review_api_key = os.getenv("CODE_REVIEWER_API_KEY")
+        code_review_base_url = os.getenv("CODE_REVIEWER_BASE_URL")
+        
+        if not code_review_model:
+            missing_vars.append("CODE_REVIEWER_MODEL")
+        if not code_review_api_key:
+            missing_vars.append("CODE_REVIEWER_API_KEY")
+        # Base URL is required for non-OpenAI providers
+        if code_review_provider.lower() != "openai" and not code_review_base_url:
+            missing_vars.append("CODE_REVIEWER_BASE_URL")
+    
+    # Check Supporting Agents configuration (optional - only if SUPPORTING_AGENTS_PROVIDER is set)
+    supporting_agents_provider = os.getenv("SUPPORTING_AGENTS_PROVIDER")
+    if supporting_agents_provider:
+        supporting_agents_model = os.getenv("SUPPORTING_AGENTS_MODEL")
+        supporting_agents_api_key = os.getenv("SUPPORTING_AGENTS_API_KEY")
+        supporting_agents_base_url = os.getenv("SUPPORTING_AGENTS_BASE_URL")
+        
+        if not supporting_agents_model:
+            missing_vars.append("SUPPORTING_AGENTS_MODEL")
+        if not supporting_agents_api_key:
+            missing_vars.append("SUPPORTING_AGENTS_API_KEY")
+        # Base URL is required for non-OpenAI providers
+        if supporting_agents_provider.lower() != "openai" and not supporting_agents_base_url:
+            missing_vars.append("SUPPORTING_AGENTS_BASE_URL")
+    
+    if missing_vars:
+        message = f"Error: Missing Required Environment Variables: {', '.join(missing_vars)}"
         return False, message
+    
+    return True, ""
 
-    for provider in [unit_test_provider, code_review_provider]:
-        provider_upper = provider.upper() if provider.upper() != 'GOOGLE' else 'GEMINI'
-        model = os.getenv(f"{provider_upper}_MODEL")
-        if not model:
-            message = f"Error: Missing Required Environment Variable: {provider_upper}_MODEL"
-            return False, message
-        base_url = os.getenv(f"{provider_upper}_BASE_URL")
-        api_key = os.getenv(f"{provider_upper}_API_KEY")
-        if not api_key:
-            message = f"Error: Missing Required Environment Variable: {provider_upper}_API_KEY"
-            return False, message
-        # For OpenAi Provider we don't need base_url
-        if not base_url and not provider.lower() == "openai":
-            message = f"Error: Missing Required Environment Variable: {provider_upper}_BASE_URL"
-            return False, message
-    return True, message
+
+def set_openai_api_key_if_needed() -> None:
+    """Set OPENAI_API_KEY environment variable if any configuration uses OpenAI provider.
+
+    This function finds the first agent configuration that uses OpenAI as the provider
+    and sets OPENAI_API_KEY from its corresponding API key configuration.
+
+    The OPENAI_API_KEY is required when using OpenAI provider because the OpenAI SDK
+    expects this environment variable when a model string is passed directly.
+
+    Priority order: Unit Test Generator -> Code Reviewer -> Supporting Agents
+
+    Note: This function assumes env vars have been verified by verify_env_vars_exist().
+    """
+    # Check Unit Test Generator (first priority)
+    unit_test_provider = os.getenv("UNIT_TEST_GENERATOR_PROVIDER")
+    if unit_test_provider.lower() == "openai":
+        api_key = os.getenv("UNIT_TEST_GENERATOR_API_KEY")
+        os.environ["OPENAI_API_KEY"] = api_key
+        logger.info("[OPENAI_API_KEY] Set OPENAI_API_KEY from UNIT_TEST_GENERATOR_API_KEY")
+        return
+
+    # Check Code Reviewer (second priority)
+    code_review_provider = os.getenv("CODE_REVIEWER_PROVIDER")
+    if code_review_provider.lower() == "openai":
+        api_key = os.getenv("CODE_REVIEWER_API_KEY")
+        os.environ["OPENAI_API_KEY"] = api_key
+        logger.info("[OPENAI_API_KEY] Set OPENAI_API_KEY from CODE_REVIEWER_API_KEY")
+        return
+
+    # Check Supporting Agents (third priority)
+    supporting_agents_provider = os.getenv("SUPPORTING_AGENTS_PROVIDER")
+    if supporting_agents_provider.lower() == "openai":
+        api_key = os.getenv("SUPPORTING_AGENTS_API_KEY")
+        os.environ["OPENAI_API_KEY"] = api_key
+        logger.info("[OPENAI_API_KEY] Set OPENAI_API_KEY from SUPPORTING_AGENTS_API_KEY")
+        return
 
 
 def create_unit_test_image(root_path: str) -> dict[str, str]:

@@ -143,10 +143,17 @@ The repository includes an **_example project_** under `examples/my-project/` th
    
    Create a `.env` file in `./examples/my-project/` with your LLM provider credentials:
    ```bash
-   UNIT_TEST_LLM_PROVIDER=OPENAI
-   CODE_REVIEW_LLM_PROVIDER=OPENAI
-   OPENAI_API_KEY="sk-your-api-key-here"
-   OPENAI_MODEL="gpt-4o-mini"
+   UNIT_TEST_GENERATOR_PROVIDER=openai
+   UNIT_TEST_GENERATOR_MODEL=gpt-5.1-codex-mini
+   UNIT_TEST_GENERATOR_API_KEY=sk-your-api-key-here
+   
+   CODE_REVIEWER_PROVIDER=openai
+   CODE_REVIEWER_MODEL=gpt-5-mini
+   CODE_REVIEWER_API_KEY=sk-your-api-key-here
+
+   SUPPORTING_AGENTS_PROVIDER=openai
+   SUPPORTING_AGENTS_MODEL=gpt-4.1-nano
+   SUPPORTING_AGENTS_API_KEY=sk-your-openai-api-key-here
    ```
    
    > For detailed configuration options, including multi-provider setup and advanced settings, see [Configuration](#configuration).
@@ -210,21 +217,40 @@ Generated test files are saved to the `tests/` directory located directly under 
 
 **REQUIRED Environment Variables:**
 
-The workflow uses two main variables that determine which _LLM providers_ to use, both can use the same LLM provider or different LLM providers.:
+The workflow uses agent-specific environment variables that allow you to configure different models for different agent roles. This supports:
 
-- **`UNIT_TEST_LLM_PROVIDER`**: Determines the LLM provider for the following Agents (required)
-  - `Unit Test Generator`
-  - `Orchestrator`
-  - `Import Path Resolver`
-  - `Test Runner`
-  - `Test Analyzer` 
-- **`CODE_REVIEW_LLM_PROVIDER`**: Determines the LLM provider for the `Code Reviewer` Agent (required)
+1. **Evaluator-Optimizer Pattern**: Different models for Unit Test Generator (generation) and Code Reviewer (evaluation/optimization)
+2. **Cost Optimization**: Optional separate configuration for supporting agents that perform simpler tasks
 
-Based on the _LLM providers_ you set, you must configure the corresponding environment variables (required):
+**Unit Test Generator Configuration:**
+- **`UNIT_TEST_GENERATOR_PROVIDER`**: Provider name (e.g., "openai", "google", "deepseek", "groq") (required)
+- **`UNIT_TEST_GENERATOR_MODEL`**: Model identifier (e.g., "gpt-5.1-codex-mini") (required)
+- **`UNIT_TEST_GENERATOR_API_KEY`**: API key for the provider (required)
+- **`UNIT_TEST_GENERATOR_BASE_URL`**: Base URL (required for non-OpenAI providers only, leave empty for OpenAI)
 
-- `{PROVIDER}_API_KEY`: API key (required)
-- `{PROVIDER}_MODEL`: Model identifier (required)
-- `{PROVIDER}_BASE_URL`: Base URL (required for non-OpenAI providers only)
+**Purpose**: Complex reasoning for generating high-quality unit tests.  
+**Recommendation**: Use high-capability model with strong reasoning capabilities.
+
+**Code Reviewer Configuration:**
+- **`CODE_REVIEWER_PROVIDER`**: Provider name (e.g., "openai", "google", "deepseek", "groq") (required)
+- **`CODE_REVIEWER_MODEL`**: Model identifier (e.g., "gpt-5-mini") (required)
+- **`CODE_REVIEWER_API_KEY`**: API key for the provider (required)
+- **`CODE_REVIEWER_BASE_URL`**: Base URL (required for non-OpenAI providers only, leave empty for OpenAI)
+
+**Purpose**: Evaluation and optimization of generated tests (Evaluator-Optimizer pattern).  
+**Recommendation**: Use high-capability model with strong reasoning capabilities.
+
+**Supporting Agents Configuration (OPTIONAL):**
+- **`SUPPORTING_AGENTS_PROVIDER`**: Provider name (e.g., "openai", "google", "deepseek", "groq") (optional)
+- **`SUPPORTING_AGENTS_MODEL`**: Model identifier (e.g., "gpt-4.1-nano") (optional)
+- **`SUPPORTING_AGENTS_API_KEY`**: API key for the provider (optional)
+- **`SUPPORTING_AGENTS_BASE_URL`**: Base URL (required for non-OpenAI providers only, leave empty for OpenAI) (optional)
+
+**Used by**: Import Path Resolver, Test Runner, Test Analyzer, Unit Test Manager (Orchestrator)  
+**Purpose**: Simple tasks that don't require complex reasoning.  
+**Recommendation**: Use cost-efficient model with adequate capability.
+
+**Important**: If `SUPPORTING_AGENTS_PROVIDER` is not set, supporting agents will use the `Unit Test Generator` configuration (shared configuration). This provides a simple default setup while allowing cost optimization when needed.
 
 **OPTIONAL Environment Variables:**
 
@@ -233,34 +259,21 @@ Based on the _LLM providers_ you set, you must configure the corresponding envir
    
 > **Note**: See the [Evaluator-Optimizer Pattern Details](#evaluator-optimizer-pattern-details) section for a detailed explanation of how these variables control the iterative refinement process.
 
-### Configuration Examples
-   
-   **Example 1: Both LLM providers set to OpenAI**
-   ```bash
-   UNIT_TEST_LLM_PROVIDER=OPENAI
-   CODE_REVIEW_LLM_PROVIDER=OPENAI
-   
-   OPENAI_API_KEY="sk-your-api-key-here"
-   OPENAI_MODEL="gpt-4o-mini"
-   # BASE_URL not required for OpenAI
-   ```
-   
-   **Example 2: Unit Test Generator uses OpenAI, Code Reviewer uses Google**
-   ```bash
-   UNIT_TEST_LLM_PROVIDER=OPENAI
-   CODE_REVIEW_LLM_PROVIDER=GOOGLE
-   
-   # OpenAI configuration (for Unit Test Generator and other agents)
-   OPENAI_API_KEY="sk-your-api-key-here"
-   OPENAI_MODEL="gpt-4o-mini"
-   
-   # Google/Gemini configuration (for Code Reviewer only)
-   GEMINI_API_KEY="your-gemini-api-key-here"
-   GEMINI_MODEL="gemini-2.5-pro"
-   GEMINI_BASE_URL="https://generativelanguage.googleapis.com/v1beta/openai/"
-   ```
+### Why Use Different Models?
 
-> **Note**: For reference of the environment variables names (example: API keys, base urls) refer to `.env.example` file located under the `unit_test_agent` root folder
+**Evaluator-Optimizer Pattern (Unit Test Generator vs Code Reviewer):**
+- **Unit Test Generator**: Requires complex reasoning to understand code, design test cases, and generate comprehensive unit tests. Benefits from high-capability models with strong reasoning.
+- **Code Reviewer**: Evaluates and optimizes generated tests. Using a different model (or even a different provider) provides independent evaluation, reducing bias and improving test quality through diverse perspectives.
+
+**Cost Optimization (Supporting Agents):**
+- **Supporting Agents** (Import Path Resolver, Test Runner, Test Analyzer, Orchestrator) perform simpler tasks that don't require complex reasoning:
+  - Import Path Resolver: Pattern matching and file structure analysis
+  - Test Runner: Executing tests and reporting results
+  - Test Analyzer: Aggregating and formatting results
+  - Orchestrator: Coordinating workflow
+- These agents are called frequently (especially Test Runner during iterative fixes), making cost-efficient models ideal for significant cost savings without quality degradation.
+
+> **Note**: For reference of the environment variables (example: base urls) and config examples refer to `.env.example` file located under the `unit_test_agent` root folder
 
 
 ## Further Reading
@@ -691,7 +704,7 @@ This section documents the LLM providers and models that have been tested with t
 ### Google/Gemini
 
 - **Status**: ⏳ Pending testing
-- **Expected Use Case**: Code Reviewer (when `CODE_REVIEW_LLM_PROVIDER=GOOGLE`)
+- **Expected Use Case**: Code Reviewer (when `CODE_REVIEWER_PROVIDER=google`)
 
 
 ## Known Issues
@@ -712,4 +725,3 @@ MIT License - see LICENSE file for details
 ## Author
 
 Dana Re
-

@@ -4,7 +4,8 @@ from textwrap import dedent
 import os
 
 from openai import AsyncOpenAI
-from agents import Agent, Runner, trace, gen_trace_id, handoff, RunContextWrapper, OpenAIChatCompletionsModel, ModelSettings
+from agents import (Agent, Runner, trace, gen_trace_id, handoff,
+                    RunContextWrapper, OpenAIChatCompletionsModel, ModelSettings)
 from agents.handoffs import HandoffInputData
 from agents.extensions import handoff_filters
 from typing import Any
@@ -32,6 +33,7 @@ from .tools import (build_project_structure_tree,
                     get_test_run_status
                     )
 from ..logger import get_logger
+from ..utils import set_openai_api_key_if_needed
 
 
 class UnitTestManager:
@@ -41,8 +43,49 @@ class UnitTestManager:
         """Initialize the manager with specialized agents and tools."""
         self.logger = get_logger(__name__)
         self.handoff_message_data = dict[str, Any]()
-        self.model_unit_test = self._get_model(os.getenv("UNIT_TEST_LLM_PROVIDER"))
-        self.model_code_review = self._get_model(os.getenv("CODE_REVIEW_LLM_PROVIDER"))
+        
+        # Set OPENAI_API_KEY if any configuration uses OpenAI provider
+        set_openai_api_key_if_needed()
+
+        # Get Unit Test Generator configuration
+        unit_test_provider = os.getenv("UNIT_TEST_GENERATOR_PROVIDER")
+        unit_test_model = os.getenv("UNIT_TEST_GENERATOR_MODEL")
+        unit_test_api_key = os.getenv("UNIT_TEST_GENERATOR_API_KEY")
+        unit_test_base_url = os.getenv("UNIT_TEST_GENERATOR_BASE_URL")
+        self.model_unit_test = self._get_model(
+            provider=unit_test_provider,
+            model=unit_test_model,
+            api_key=unit_test_api_key,
+            base_url=unit_test_base_url
+        )
+        
+        # Get Code Reviewer configuration
+        code_review_provider = os.getenv("CODE_REVIEWER_PROVIDER")
+        code_review_model = os.getenv("CODE_REVIEWER_MODEL")
+        code_review_api_key = os.getenv("CODE_REVIEWER_API_KEY")
+        code_review_base_url = os.getenv("CODE_REVIEWER_BASE_URL")
+        self.model_code_review = self._get_model(
+            provider=code_review_provider,
+            model=code_review_model,
+            api_key=code_review_api_key,
+            base_url=code_review_base_url
+        )
+        
+        # Get Supporting Agents configuration (optional - fallback to unit test generator if not set)
+        supporting_agents_provider = os.getenv("SUPPORTING_AGENTS_PROVIDER")
+        if supporting_agents_provider:
+            supporting_agents_model = os.getenv("SUPPORTING_AGENTS_MODEL")
+            supporting_agents_api_key = os.getenv("SUPPORTING_AGENTS_API_KEY")
+            supporting_agents_base_url = os.getenv("SUPPORTING_AGENTS_BASE_URL")
+            self.model_supporting = self._get_model(
+                provider=supporting_agents_provider,
+                model=supporting_agents_model,
+                api_key=supporting_agents_api_key,
+                base_url=supporting_agents_base_url
+            )
+        else:
+            # Fallback to unit test generator configuration
+            self.model_supporting = self.model_unit_test
 
 
         # Configure model settings to disable parallel tool calls
@@ -55,7 +98,7 @@ class UnitTestManager:
         import_path_agent = Agent(
             name="Import Path Resolver",
             instructions=IMPORT_PATH_AGENT_SYSTEM_PROMPT,
-            model=self.model_unit_test,
+            model=self.model_supporting,
             output_type=FileImportList,
             tools=[build_project_structure_tree]
         )
@@ -69,7 +112,7 @@ class UnitTestManager:
         unit_test_runner_agent = Agent(
             name="Unit Test Runner",
             instructions=UNIT_TEST_RUNNER_AGENT_SYSTEM_PROMPT,
-            model=self.model_unit_test,
+            model=self.model_supporting,
             tools=[is_test_run_allowed, get_test_run_status, run_unit_test],
             output_type=UnitTestRunnerReport,
             model_settings=model_settings
@@ -115,7 +158,7 @@ class UnitTestManager:
         unit_test_analyzer_agent = Agent(
             name="Unit Test Analyzer",
             instructions=UNIT_TEST_ANALYZER_AGENT_SYSTEM_PROMPT,
-            model=self.model_unit_test,
+            model=self.model_supporting,
             tools=[write_file_content],
             handoff_description="After the unit test generation process is complete for all the python files,\
                  the Unit Test Analyzer analyzes the unit test results for ALL the python files and save the unit test files\
@@ -127,7 +170,7 @@ class UnitTestManager:
         self._manager_agent = Agent(
             name="Unit Test Manager",
             instructions=MANAGER_AGENT_SYSTEM_PROMPT,
-            model=self.model_unit_test,
+            model=self.model_supporting,
             tools=[read_file_content, import_path_tool, unit_test_tool],
             handoffs=[handoff(agent=unit_test_analyzer_agent,\
                               input_type=UnitTestGenerationResults,\
@@ -181,7 +224,6 @@ class UnitTestManager:
               into the Analyzer Agent's user message prompt.
         """
         # ToDo - check this, Commented for now the GPT-5 check
-        
         # from agents.extensions import is_gpt_5_default
         # if is_gpt_5_default():
         #     print("gpt-5 is enabled, so we're not filtering the input history")
@@ -227,20 +269,26 @@ class UnitTestManager:
         )
 
 
-    def _get_model(self, provider_name: str) -> str | OpenAIChatCompletionsModel:
-        """Get the corresponding model from the provider."""
-
-        provider_upper = provider_name.upper() if provider_name.upper() != 'GOOGLE' else 'GEMINI'
-        model = os.getenv(f"{provider_upper}_MODEL")
-
+    def _get_model(self, provider: str, model: str, api_key: str, base_url: str | None) -> str | OpenAIChatCompletionsModel:
+        """Get the corresponding model from the provider.
+        
+        Args:
+            provider: Provider name (e.g., "openai", "google")
+            model: Model identifier
+            api_key: API key for the provider
+            base_url: Base URL (required for non-OpenAI providers only)
+        
+        Returns:
+            Model string for OpenAI, or OpenAIChatCompletionsModel for other providers
+        """        
+        provider_lower = provider.lower()
+        
         # OpenAI uses the model string directly
-        if provider_upper == "OPENAI":
+        # OPENAI_API_KEY should already be set by set_openai_api_key_if_needed() during initialization
+        if provider_lower == "openai":
             return model
 
-        # Other providers need base_url and api_key
-        base_url = os.getenv(f"{provider_upper}_BASE_URL")
-        api_key = os.getenv(f"{provider_upper}_API_KEY")
-
+        # Other providers need base_url and api_key        
         client = AsyncOpenAI(base_url=base_url, api_key=api_key)
         return OpenAIChatCompletionsModel(model=model, openai_client=client)
 
