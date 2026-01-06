@@ -192,7 +192,7 @@ testai [--env-file .env] [--verbose] /path/to/your/project_root
    - Test generation status (`SUCCESS` or `ABORTED`)
    - Generated test file name (only for successful generations)
 
-<img width="1660" height="839" alt="image" src="https://github.com/user-attachments/assets/e65c129e-2ec1-46dd-875d-f8d27e6d2407" />
+<img width="1665" height="819" alt="image" src="https://github.com/user-attachments/assets/8e9f2f01-f69a-4474-9edd-87be5bdf4cf0" />
 
 
 ## Output
