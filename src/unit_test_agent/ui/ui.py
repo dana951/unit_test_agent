@@ -191,12 +191,13 @@ class UnitTestUI:
             self.logger.info(f"  ⚠️  Other: {other_count}")
         self.logger.info("=" * 80)
     
-    def _workflow_report(self, results: UnitTestAnalysisReport) -> str:
+    def _workflow_report(self, results: UnitTestAnalysisReport, usage_info: dict = None) -> str:
         """
         Format workflow results into a tabular report.
         
         Args:
             results: UnitTestAnalysisReport containing the results
+            usage_info: Dictionary containing token usage information
         
         Returns:
             Formatted HTML table string
@@ -207,9 +208,9 @@ class UnitTestUI:
         # Format results for rendering
         formatted_results = self._format_results_for_report(results)
         
-        # Generate HTML report
+        # Generate HTML report with usage information
         renderer = ReportRenderer()
-        return renderer.generate_report_html(formatted_results)
+        return renderer.generate_report_html(formatted_results, usage_info)
     
     def workflow_start(self, selected_files: str) -> str:
         """
@@ -239,8 +240,15 @@ class UnitTestUI:
         try:
             with Workflow(root_path=self.root_dir, file_paths=files, output_dir=self.output_dir) as wf:
                 if wf.is_ready:
-                    results = asyncio.run(wf.run_workflow())
-                    report_html = self._workflow_report(results)
+                    workflow_result = asyncio.run(wf.run_workflow())
+                    # Extract result and usage from workflow result
+                    results = workflow_result.get('result')
+                    usage_info = workflow_result.get('usage', {})
+                    if results is None:
+                        error_msg = "Workflow completed but returned no results."
+                        self.logger.error(error_msg)
+                        return warning_msg + error_msg if warning_msg else error_msg
+                    report_html = self._workflow_report(results, usage_info)
                     return warning_msg + report_html if warning_msg else report_html
                 return warning_msg + wf.message if warning_msg else wf.message
         except Exception as e:

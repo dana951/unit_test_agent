@@ -62,7 +62,7 @@ class Workflow:
         Run the complete workflow to generate unit tests.
         
         Returns:
-            Dictionary with results for each file
+            Dictionary with results for each file and token usage information
         """
         pritty_print(f" 🤖  UNIT TEST WORKFLOW START for {len(self.file_paths)} file(s)")
         
@@ -70,7 +70,12 @@ class Workflow:
         manager_user_prompt = build_manager_agent_user_prompt(self.root_path, self.output_dir, self.file_paths, self.unit_test_image_id)
         
         # Execute manager agent
-        result = await self.manager.run(manager_user_prompt, "UNIT_TEST_WORKFLOW")
+        result, usage_info = await self.manager.run(manager_user_prompt, "UNIT_TEST_WORKFLOW")
         
         pritty_print(" 🤖  UNIT TEST WORKFLOW END")
-        return result
+        
+        # Return result with usage information attached
+        return {
+            'result': result,
+            'usage': usage_info
+        }
