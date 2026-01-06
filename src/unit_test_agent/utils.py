@@ -1,6 +1,8 @@
+import json
 import os
 import uuid
 from pathlib import Path
+from typing import Any
 
 from docker.errors import DockerException
 
@@ -330,3 +332,22 @@ def pritty_print(message: str) -> None:
     logger.info("=" * 80)
     logger.info(message)
     logger.info("=" * 80)
+
+
+def to_pretty_json(data: Any, indent: int = 2) -> str:
+    """
+    Safely convert an object or JSON string to a pretty-printed JSON string.
+
+    - If `data` is a JSON-serializable object, it is dumped with the given indent.
+    - If `data` is a string containing valid JSON, it is parsed and re-dumped with the given indent.
+    - If `data` is a plain string that is not valid JSON, it is returned unchanged.
+    """
+    if isinstance(data, str):
+        try:
+            parsed = json.loads(data)
+        except json.JSONDecodeError:
+            # Not a JSON string – return as-is
+            return data
+        return json.dumps(parsed, indent=indent)
+
+    return json.dumps(data, indent=indent)

@@ -301,6 +301,73 @@ def get_report_styles() -> str:
             padding: 20px;
             color: #8b949e;
         }
+        
+        .usage-container {
+            background: #161b22 !important;
+            border: 1px solid #30363d !important;
+            border-radius: 8px !important;
+            padding: 20px !important;
+            margin-bottom: 25px !important;
+            color: #e6edf3 !important;
+        }
+
+        .usage-container * {
+            box-sizing: border-box !important;
+        }
+
+        .usage-header {
+            color: #ffa657 !important;
+            font-size: 1.2rem !important;
+            margin: 0 0 15px 0 !important;
+            font-weight: 600 !important;
+            display: block !important;
+        }
+        
+        .usage-header,
+        h3.usage-header {
+            color: #ffa657 !important;
+        }
+        
+        .usage-stats {
+            display: grid !important;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)) !important;
+            gap: 15px !important;
+        }
+        
+        .usage-stat {
+            display: flex !important;
+            flex-direction: column !important;
+            padding: 12px !important;
+            background: #0d1117 !important;
+            border-radius: 6px !important;
+            border: 1px solid #21262d !important;
+        }
+
+        .usage-label {
+            color: #ffa657 !important;
+            font-size: 0.85rem !important;
+            margin-bottom: 6px !important;
+            font-weight: 500 !important;
+            display: block !important;
+        }
+        
+        .usage-label,
+        .usage-label span {
+            color: #ffa657 !important;
+        }
+
+        .usage-value {
+            color: #79c0ff !important;
+            font-size: 1.3rem !important;
+            font-weight: 700 !important;
+            font-variant-numeric: tabular-nums !important;
+            display: block !important;
+        }
+        
+        .usage-value,
+        .usage-value span {
+            color: #79c0ff !important;
+        }
     </style>
     """
 

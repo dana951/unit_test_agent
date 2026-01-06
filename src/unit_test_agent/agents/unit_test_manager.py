@@ -1,11 +1,12 @@
 """Unit Test Manager agent that orchestrates unit test generation."""
 
-from textwrap import dedent
 import os
+from textwrap import dedent
 
 from openai import AsyncOpenAI
 from agents import (Agent, Runner, trace, gen_trace_id, handoff,
                     RunContextWrapper, OpenAIChatCompletionsModel, ModelSettings)
+
 from agents.handoffs import HandoffInputData
 from agents.extensions import handoff_filters
 from typing import Any
@@ -23,17 +24,19 @@ from .models import (FileImportList,
                      UnitTestGenerationResults,
                      UnitTestAnalysisReport,
                      UnitTestCodeReviewerReport)
-from .tools import (build_project_structure_tree, 
+from .tools import (build_project_structure_tree,
                     read_file_content,
                     write_file_content,
                     run_unit_test,
                     is_code_review_allowed,
                     is_test_run_allowed,
                     get_code_review_status,
-                    get_test_run_status
-                    )
+                    get_test_run_status)
+from .tokenizer import Tokenizer
 from ..logger import get_logger
-from ..utils import set_openai_api_key_if_needed
+from ..utils import set_openai_api_key_if_needed, to_pretty_json
+
+DEFAULT_MAX_TURNS = 15
 
 
 class UnitTestManager:
@@ -43,6 +46,7 @@ class UnitTestManager:
         """Initialize the manager with specialized agents and tools."""
         self.logger = get_logger(__name__)
         self.handoff_message_data = dict[str, Any]()
+        self.tokenizer = Tokenizer()
         
         # Set OPENAI_API_KEY if any configuration uses OpenAI provider
         set_openai_api_key_if_needed()
@@ -100,7 +104,8 @@ class UnitTestManager:
             instructions=IMPORT_PATH_AGENT_SYSTEM_PROMPT,
             model=self.model_supporting,
             output_type=FileImportList,
-            tools=[build_project_structure_tree]
+            tools=[build_project_structure_tree],
+            hooks=self.tokenizer
         )
         import_path_tool = \
             import_path_agent.as_tool(\
@@ -115,7 +120,8 @@ class UnitTestManager:
             model=self.model_supporting,
             tools=[is_test_run_allowed, get_test_run_status, run_unit_test],
             output_type=UnitTestRunnerReport,
-            model_settings=model_settings
+            model_settings=model_settings,
+            hooks=self.tokenizer
         )
         unit_test_runner_tool = \
             unit_test_runner_agent.as_tool(
@@ -129,7 +135,8 @@ class UnitTestManager:
             model=self.model_code_review,
             tools=[is_code_review_allowed, get_code_review_status],
             output_type=UnitTestCodeReviewerReport,
-            model_settings=model_settings
+            model_settings=model_settings,
+            hooks=self.tokenizer
         )
 
         unit_test_code_reviewer_tool = \
@@ -144,7 +151,8 @@ class UnitTestManager:
             model=self.model_unit_test,
             tools=[unit_test_code_reviewer_tool, unit_test_runner_tool],
             output_type=UnitTestResult,
-            model_settings=model_settings
+            model_settings=model_settings,
+            hooks=self.tokenizer
         )
 
         unit_test_tool = \
@@ -163,7 +171,8 @@ class UnitTestManager:
             handoff_description="After the unit test generation process is complete for all the python files,\
                  the Unit Test Analyzer analyzes the unit test results for ALL the python files and save the unit test files\
                  to the output directory if unit test files were generated successfully",
-            output_type=UnitTestAnalysisReport
+            output_type=UnitTestAnalysisReport,
+            hooks=self.tokenizer
         )
 
         # 6. Create unit test manager agent with agent tools and handoff agent
@@ -179,7 +188,8 @@ class UnitTestManager:
                               tool_name_override="Unit_Test_Analyzer",\
                               tool_description_override="Analyzes the unit test generation results\
                                 for ALL the python files and save the unit test files to the output directory\
-                                    if unit test files were generated successfully")]
+                                    if unit test files were generated successfully")],
+            hooks=self.tokenizer
         )
 
    
@@ -292,8 +302,7 @@ class UnitTestManager:
         client = AsyncOpenAI(base_url=base_url, api_key=api_key)
         return OpenAIChatCompletionsModel(model=model, openai_client=client)
 
-
-    async def run(self, prompt: str, trace_name: str) -> Any:
+    async def run(self, prompt: str, trace_name: str) -> tuple[Any, dict]:
         """
         Execute the manager agent with the given prompt.
         
@@ -302,14 +311,25 @@ class UnitTestManager:
             trace_name: Name for the trace
         
         Returns:
-            The result from the agent execution
+            Tuple of (result, usage_info) where:
+            - result: The result from the agent execution
+            - usage_info: Dictionary containing token usage information
         """
         trace_id = gen_trace_id()
         self.logger.info(f'[Unit Test Manager] trace: https://platform.openai.com/logs/trace?trace_id={trace_id}')
 
         with trace(trace_name, trace_id=trace_id):
-            self.logger.debug(f'[Unit Test Manager] Starting Runner.run with trace_name={trace_name}')
-            result = await Runner.run(self._manager_agent, prompt, max_turns=15)
+            max_turns = int(os.getenv("MAX_TURNS", DEFAULT_MAX_TURNS))
+
+            # Reset the tokenizer for this run
+            self.tokenizer.usage_reset()
+            self.logger.debug(f'[Unit Test Manager] Starting Runner.run with trace_name={trace_name}, max_turns={max_turns}')
+            result = await Runner.run(self._manager_agent, prompt, max_turns=max_turns)
             self.logger.debug(f'[Unit Test Manager] Completed Runner.run')
-            return result.final_output
+
+            # Log detailed per-request usage for visibility into every LLM call
+            self.tokenizer.log_tokens_per_request_usage()
+            aggregated_token_usage_info = self.tokenizer.get_aggregated_token_usage_info()
+
+            return result.final_output, aggregated_token_usage_info
 

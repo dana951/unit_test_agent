@@ -2,7 +2,6 @@
 
 
 import base64
-import json
 import os
 import uuid
 from pathlib import Path
@@ -11,7 +10,7 @@ from textwrap import dedent
 from agents import function_tool
 from docker.errors import DockerException
 
-from ..utils import build_project_tree, pritty_print
+from ..utils import build_project_tree, pritty_print, to_pretty_json
 
 from ..logger import get_logger
 from .memory import (code_review_state_management,
@@ -311,8 +310,8 @@ def is_code_review_allowed(test_file_name: str) -> dict[str, bool]:
         log_message = f"🛠️ [TOOL: is_code_review_allowed] Code review NOT ALLOWED. EXCEEDED MAX ALLOWED attempts: "\
             f"'{code_review_remaining_attempts}' for test file '{test_file_name}'. [Notifing Gracefully to the LLM]"
     
-    logger.info(f"{log_message}\n\
-    {json.dumps(code_review_state_management[test_file_name], indent=2)}")
+    logger.info(f"{log_message}\n"
+                f"{to_pretty_json(code_review_state_management[test_file_name])}")
 
     # Return the Code Review Agent Only what it needs to know
     res = {
@@ -415,8 +414,8 @@ def is_test_run_allowed(test_file_name: str) -> dict[str, bool]:
         log_message = f"🛠️ [TOOL: is_test_run_allowed] Blocking Test run, Wrong LLM behavior. "\
             f"Test run NOT ALLOWED. EXCEEDED MAX ALLOWED attempts: '{test_runs_remaining_attempts}' for test file '{test_file_name}'. [Notifing Gracefully to the LLM]"
     
-    logger.info(f"{log_message}\n\
-    {json.dumps(test_run_state_management[test_file_name], indent=2)}")
+    logger.info(f"{log_message}\n"
+                f"{to_pretty_json(test_run_state_management[test_file_name])}")
 
     # Return the Test Runner Agent Only what it needs to know
     res = {
@@ -513,8 +512,8 @@ def get_code_review_status(test_file_name: str, is_issues_found: bool, unique_co
     code_review_state_management[test_file_name]['is_locked'] = False
     code_review_state_management[test_file_name]['message'] = message
 
-    logger.info(f"{log_message}\n\
-    {json.dumps(code_review_state_management[test_file_name], indent=2)}")
+    logger.info(f"{log_message}\n"
+                f"{to_pretty_json(code_review_state_management[test_file_name])}")
     
     res = {
         "test_file": test_file_name,
@@ -601,8 +600,8 @@ def get_test_run_status(test_file_name: str, returncode: int, unique_test_run_id
     test_run_state_management[test_file_name]['is_locked'] = False
     test_run_state_management[test_file_name]['message'] = message
 
-    logger.info(f"{log_message}\n\
-    {json.dumps(test_run_state_management[test_file_name], indent=2)}")
+    logger.info(f"{log_message}\n"
+                f"{to_pretty_json(test_run_state_management[test_file_name])}")
     
     res = {
         "test_file": test_file_name,
@@ -612,10 +611,16 @@ def get_test_run_status(test_file_name: str, returncode: int, unique_test_run_id
     return res
 
 
-# make utility function a function tool
-build_project_structure_tree = function_tool(build_project_tree)
+@function_tool
+def build_project_structure_tree(root_path: str) -> dict | None:
+    """Build a nested dictionary representing the python project tree structure
 
-
-
+    Args:
+        root_path: Root directory of the python project (python Project Root Path)
+    Returns:
+        A nested dictionary representing the python project tree structure
+    """
+    logger.info(f"🛠️ [TOOL: build_project_structure_tree] Building project structure tree for root path: '{root_path}'")
+    return build_project_tree(root_path)
 
     

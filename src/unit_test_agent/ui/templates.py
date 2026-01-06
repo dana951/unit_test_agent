@@ -106,7 +106,7 @@ class TreeRenderer:
         select_script = get_select_all_script(self.unique_id)
         deselect_script = get_deselect_all_script(self.unique_id)
         refresh_script = get_refresh_button_click_script(self.unique_id)
-        
+
         html_content = f"""
     {styles}
     
@@ -186,12 +186,13 @@ class ReportRenderer:
             return "..." + escaped[-max_length+3:]
         return escaped
     
-    def generate_report_html(self, results: List[dict]) -> str:
+    def generate_report_html(self, results: List[dict], usage_info: dict = None) -> str:
         """
         Generate HTML report from workflow results.
         
         Args:
             results: List of result dictionaries from workflow
+            usage_info: Dictionary containing token usage information
             
         Returns:
             HTML string for the report
@@ -203,10 +204,50 @@ class ReportRenderer:
         
         styles = get_report_styles()
         
+        # Generate token usage section
+        usage_section = ""
+        if usage_info:
+            total_tokens = usage_info.get('total_tokens', 0)
+            input_tokens = usage_info.get('input_tokens', 0)
+            output_tokens = usage_info.get('output_tokens', 0)
+            requests = usage_info.get('requests', 0)
+            cached_tokens = usage_info.get('cached_tokens', 0)
+            reasoning_tokens = usage_info.get('reasoning_tokens', 0)
+            
+            usage_section = f"""
+            <div class="usage-container">
+                <h3 class="usage-header">Token Usage Summary</h3>
+                <div class="usage-stats">
+                    <div class="usage-stat">
+                        <span class="usage-label">Total Tokens</span>
+                        <span class="usage-value">{total_tokens:,}</span>
+                    </div>
+                    <div class="usage-stat">
+                        <span class="usage-label">Input Tokens</span>
+                        <span class="usage-value">{input_tokens:,}</span>
+                    </div>
+                    <div class="usage-stat">
+                        <span class="usage-label">Output Tokens</span>
+                        <span class="usage-value">{output_tokens:,}</span>
+                    </div>
+                    <div class="usage-stat">
+                        <span class="usage-label">API Requests</span>
+                        <span class="usage-value">{requests:,}</span>
+                    </div>
+                    {f'<div class="usage-stat"><span class="usage-label">Cached Tokens</span><span class="usage-value">{cached_tokens:,}</span></div>' if cached_tokens > 0 else ''}
+                    <div class="usage-stat">
+                        <span class="usage-label">Reasoning Tokens</span>
+                        <span class="usage-value">{reasoning_tokens:,}</span>
+                    </div>
+                </div>
+            </div>
+            """
+
         html_content = f"""
         {styles}
         <div class="report-container">
             <h2 class="report-header">🤖 Unit Test Generation Results</h2>
+            {usage_section}
             <table class="report-table">
                 <thead>
                     <tr>
