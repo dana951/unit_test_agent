@@ -16,6 +16,8 @@ The **Unit Test AI Agent** is a multi-agent system that orchestrates the complet
 - 🖥️ **Interactive UI**: Gradio-based web interface for easy file selection and workflow execution
 - ⚡ **Parallel Processing**: Unit tests for different Python files are generated in parallel for improved efficiency
 - 📈 **Reporting**: Analysis reports showing Python file path, unit test generation status, and generated test file name for each Python file
+- 💰 **Token Usage Tracking**: Token usage summary with detailed breakdown (total, input, output, cached, and reasoning tokens)
+
 ## Architecture
 
 The system employs two key design patterns:
@@ -191,6 +193,7 @@ testai [--env-file .env] [--verbose] /path/to/your/project_root
    - Python file path
    - Test generation status (`SUCCESS` or `ABORTED`)
    - Generated test file name (only for successful generations)
+   - Token usage summary with detailed breakdown (total, input, output, cached, and reasoning tokens)
 
 <img width="1665" height="819" alt="image" src="https://github.com/user-attachments/assets/8e9f2f01-f69a-4474-9edd-87be5bdf4cf0" />
 
@@ -633,7 +636,8 @@ unit_test_agent/
 │       │   ├── prompts.py         # System prompts for all agents
 │       │   ├── tools.py           # Function tools for agents
 │       │   ├── unit_test_manager.py  # Orchestrator agent implementation
-│       │   └── memory.py          # In-memory state tracking (Code Review & Test Run attempts)
+│       │   ├── memory.py          # In-memory state tracking (Code Review & Test Run attempts)
+│       │   └── tokenizer.py       # Token usage tracking and reporting
 │       ├── services/
 │       │   └── docker_client.py   # Docker SDK wrapper for image/container operations
 │       ├── ui/
