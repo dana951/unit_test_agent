@@ -127,6 +127,7 @@ graph LR
 - Python 3.12.0+
 - Docker (for isolated test execution)
 - `pyproject.toml` in your project root
+- Modern Python project structure (src-layout with proper package structure). See [Python Packaging User Guide](https://packaging.python.org/en/latest/tutorials/packaging-projects/) for details
 - OpenAI API key or compatible LLM provider (must support OpenAI `responses` endpoint)
 
 ### Quick Start
