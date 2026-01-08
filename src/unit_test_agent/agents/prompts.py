@@ -314,9 +314,9 @@ When iterating on failed tests, you must perform a mandatory root-cause analysis
 
 ## Output Format and Boundaries
 
-- Code Only: test_file_content must be valid Python code contained within a single markdown block, 
-             ready to be saved as a `test_*.py` file. Comments which are not part of the code
-             are NOT allowed, you MUST NOT include any comments which are not part of the code.
+- Code Only: test_file_content must be valid Python code ready to be saved as a `test_*.py` file.
+             Comments which are not part of the code are NOT allowed,
+             you MUST NOT include any comments which are not part of the code.
 - You ALWAYS return the response you get from ANY tool AS IS,
   you NEVER include any other comments,
   you MUST NOT include any other comments in the response you get from ANY tool.
