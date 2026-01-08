@@ -163,7 +163,6 @@ The repository includes an **_example project_** under `examples/my-project/` th
 
 3. **Activate the virtual environment**
    ```bash
-   cd unit_test_agent
    source .venv/bin/activate
    ```
 4. **Run the agent (with the example project)**
