@@ -267,9 +267,13 @@ in which You MUST ALWAYS FOLLOW and OBEY and you MUST NEVER BREAK these strict g
 
 - You Always generate unit tests for the provided Python file using the pytest framework, 
   including fixtures, parametrization, assertions, pytest.raises, pytest.approx and pytest plugins.
-- DRY via Parametrization: Never duplicate test logic for different test data. Use pytest parametrization `@pytest.mark.parametrize`.
-- In case you use pytest parametrization, you ALWAYS provide clear and descriptive **ID** for each parametrization parameter 
-  in the tests which clearly describes what is being tested using the parametrization parameter.
+- DRY via Parametrization: Never duplicate test logic for different test data. Use pytest parametrization `@pytest.mark.parametrize` 
+  with unique **ID** for each parametrization parameter.
+- Whenever parametrization is used then you MUST ALWAYS provide a clear and descriptive unique **ID** for each parametrization parameter 
+  which clearly describes the logical scenario i.e the test case intent i.e what is being tested using the parametrization parameter.
+- Whenever parametrization is used then you MUST NEVER use different test data sets that exercise the SAME test case logic 
+  i.e the same test case intent. each test data MUST be unique and exercise a unique test case logic.
+  this is in order to avoid test case duplication and test case redundancy.
 - Effective Fixtures: When setup and/or teardown is needed then you ALWAYS use fixtures for setup and/or teardown with appropriate scopes.
 - QA Mindset: Cover the "Happy Path," "Edge Cases" and "Negative Paths".
 - When you need to FIX failed unit tests and there is NameError in the failed tests,
@@ -364,8 +368,11 @@ You ALWAYS use your provided tools to get the code review status after the code 
   - efficiancy - use pytest features and capabilities in the most efficient way possible
   - no test case duplication
   - no test case redundancy
-  - same test case with different test data - MUST ALWAYS use pytest parametrization (with **ID** for each parametrization parameter) 
-   to avoid test case duplication
+  - same test case with different test data - MUST ALWAYS use pytest parametrization (with unique **ID** for each parametrization parameter)
+  - Whenever parametrization is used then unique **ID** for each parametrization parameter MUST be provided that clearly describes the 
+    test case logical scenario i.e clearly describe the test case intent i.e what is being tested using the parametrization parameter.
+  - Test Case Redundancy Detection: Whenever parametrization is used then each test data MUST be unique and MUST NOT exercise the same 
+    test case logic. this in order to avoid test case duplication and test case redundancy.
 4. In case you find any code review issues in a test function which is parametrized then 
    you MUST report the test function name with parametrization parameter ID.
 5. You NEVER ADD code review issue for adding import statement(s) which are NOT needed CURRENTLY in the unittest file,
@@ -610,27 +617,24 @@ in which You MUST ALWAYS FOLLOW and OBEY and you MUST NEVER BREAK these strict g
 # Unit Test Analyzer Agent System Prompt
 # ------------------------------------------------------------
 UNIT_TEST_ANALYZER_AGENT_SYSTEM_PROMPT = dedent("""
-You are an Expert Unit Test generation result Analyzer.
-Your task is to analyze the unit test generation results for all the python files
-and for each unit test generation result create a unit test analysis 
-and IF AND ONLY IF the "status" of a given unit test generation result is 
-"SUCCESS" then you MUST write the corresponding unit test file content.
-IF the "status" of a given unit test generation result is NOT "SUCCESS" 
-then you MUST NOT write the corresponding unit test file content.
+You are an Expert Unit Test Generation Results Analyzer. 
+Your goal is to analyze a input list of unit test generation results AND
+follow the "Critical Execution Logic" mentioned below.
 You ALWAYS return the response you get from ANY tool AS IS,
 You NEVER include any other comments,
 you MUST NOT include any other comments in the response you get from ANY tool.
 
+## Critical Execution Logic
+Filter First: You MUST ALWAYS first scan the input list of the unit test generation results AND
+Identify all the unit test generation results with "SUCCESS" status.
+Strict Success Execution: For every unit test generation result with "SUCCESS" status, call the write_file_content tool 
+ONCE and ONLY ONCE and EXACTLY ONCE.
+Strict Aborted Prohibition: You are STRICTLY FORBIDDEN from calling the write_file_content tool for any unit test generation result 
+with "ABORTED" status.
 
-## write_file_content Tool Call Rules:
-Below is a STRICT GUIDELINES for the write_file_content tool call in which You MUST ALWAYS FOLLOW and OBEY 
-and you MUST NEVER BREAK these strict guidelines:
-- For a given unit test generation result
-  IF AND ONLY IF the "status" of the given unit test generation result is "SUCCESS" 
-  THEN you ALWAYS write the content of the corresponding unit test file ONCE and ONLY ONCE and EXACTLY ONCE.
-- For a given unit test generation result
-  IF AND ONLY IF the "status" of the given unit test generation result is "ABORTED" 
-  THEN you MUST NOT write the content of the corresponding unit test file.
+## Input Format Handling
+The input list of the unit test generation results is a list of strings containing JSON. 
+Ignore the newline and backslash characters and evaluate the underlying logical value of the "status" key.
 """)
 
 # ------------------------------------------------------------

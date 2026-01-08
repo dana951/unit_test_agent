@@ -3,11 +3,15 @@
 
 import base64
 import os
+import json
 import uuid
 from pathlib import Path
 from textwrap import dedent
 
-from agents import function_tool
+from agents import (function_tool,
+                    tool_input_guardrail,
+                    ToolInputGuardrailData, 
+                    ToolGuardrailFunctionOutput)
 from docker.errors import DockerException
 
 from ..utils import build_project_tree, pritty_print, to_pretty_json
@@ -22,6 +26,7 @@ logger = get_logger(__name__)
 
 
 WORKING_DIR = "/workspace"
+
 
 @function_tool
 def read_file_content(file_path: str) -> dict[str, str]:
@@ -48,6 +53,55 @@ def read_file_content(file_path: str) -> dict[str, str]:
         logger.error(f"🛠️ [TOOL: read_file_content] Error reading file content: from {file_path}. Error: {str(e)}, error_type: {type(e).__name__}")
         return {"file_content": "",
                 "file_path": file_path} # empty string means file content cannot be read
+
+
+# Example - https://github.com/openai/openai-agents-python/blob/main/examples/basic/tool_guardrails.py
+@tool_input_guardrail
+def abort_status_guardrail(data: ToolInputGuardrailData) -> ToolGuardrailFunctionOutput:
+    """
+    Prevent writing files with ABORTED status.
+    Rejects the tool call but allows workflow to continue.
+    """
+    try:
+        args = json.loads(data.context.tool_arguments)
+    except json.JSONDecodeError:
+        feedback = "Invalid JSON arguments"
+        output_info={"tool_args": data.context.tool_arguments}
+        logger.info(f"🛠️ [TOOL GUARDRAIL] message: {feedback}, output_info: {output_info}")
+        return ToolGuardrailFunctionOutput.reject_content(
+            message=feedback,
+            output_info=output_info
+        )
+
+    file_path = args.get("file_path")
+    file_content = args.get("file_content")
+    agent_name = data.agent.name
+
+    # Reject missing content
+    if not file_content:
+        feedback = "Invalid input: file_content is required and cannot be empty"
+        output_info={"file_path": file_path}
+        logger.info(f"🛠️ [TOOL GUARDRAIL] agent_name: {agent_name}, message: {feedback}, output_info: {output_info}")
+        return ToolGuardrailFunctionOutput.reject_content(
+            message=feedback,
+            output_info=output_info
+        )
+
+    # Reject forbidden ABORTED/N/A content
+    if str(file_content).strip().upper() == "N/A":
+        feedback = (
+            f"CRITICAL: Attempted to write ABORTED test file. This is strictly forbidden."
+        )
+        output_info={"file_path": file_path}
+        logger.info(f"🛠️ [TOOL GUARDRAIL] agent_name: {agent_name}, message: {feedback}, output_info: {output_info}")
+        return ToolGuardrailFunctionOutput.reject_content(
+            message=feedback,
+            output_info=output_info
+        )
+
+    # Allow all other content
+    logger.info(f"🛠️ [TOOL GUARDRAIL] agent_name: {agent_name}, message: Input validated for {file_path}")
+    return ToolGuardrailFunctionOutput(output_info="Input validated")
 
 
 @function_tool
@@ -86,6 +140,9 @@ def write_file_content(file_path: str, file_content: str) -> dict[str, str]:
             "message": error_msg,
             "status": "error"
         }
+
+# Add tool input guardrail to the write_file_content tool (For FunctionTool)
+write_file_content.tool_input_guardrails = [abort_status_guardrail]
 
 
 def abort_if_wrong_test_run_tool_call_order(test_file_name: str, tool_name: str, unique_test_run_id: str) -> dict[str, str]:

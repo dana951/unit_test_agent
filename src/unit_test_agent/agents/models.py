@@ -78,8 +78,6 @@ class UnitTestCodeReviewerReport(BaseModel):
          'ABORTED' if code review operation is NOT ALLOWED or the status returned by the get code review status operation\
              (e.g. 'APPROVED', 'NOT_APPROVED', 'ABORTED'")
     code_review_results: list[CodeReviewIssue] = Field(description="The code review results of the unit test file, 'N/A' if the status is 'ABORTED'")
-    is_code_review_allowed_debug_info: UnitTestCodeReviewIsAllowedResponse = Field(description="The debug information of the is code review allowed operation")
-    get_code_review_status_debug_info: UnitTestCodeReviewGetStatusResponse = Field(description="The debug information of the get code review status operation")
 
 
 class UnitTestRunnerGetStatusResponse(BaseModel):
