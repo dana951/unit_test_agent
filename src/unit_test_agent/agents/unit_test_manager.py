@@ -172,6 +172,7 @@ class UnitTestManager:
                  the Unit Test Analyzer analyzes the unit test results for ALL the python files and save the unit test files\
                  to the output directory if unit test files were generated successfully",
             output_type=UnitTestAnalysisReport,
+            model_settings=model_settings,
             hooks=self.tokenizer
         )
 

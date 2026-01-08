@@ -127,6 +127,7 @@ graph LR
 - Python 3.12.0+
 - Docker (for isolated test execution)
 - `pyproject.toml` in your project root
+- Modern Python project structure (src-layout with proper package structure). See [Python Packaging User Guide](https://packaging.python.org/en/latest/tutorials/packaging-projects/) for details
 - OpenAI API key or compatible LLM provider (must support OpenAI `responses` endpoint)
 
 ### Quick Start
@@ -309,6 +310,7 @@ The system is built on the [OpenAI Agents SDK](https://github.com/openai/openai-
 - **Handoff Mechanism**: Seamless transfer of control between agents with data filtering (selecting only relevant fields from the source agent's output) and transformation (reshaping the data structure to match what the target agent expects), 
                          enabling clean separation of concerns while maintaining data integrity. see [Handoff](#Handoff).
 - **Tracing**: Observability and debugging for agent execution, tracking tool calls, agent interactions, and execution flow for monitoring and troubleshooting
+- **Guardrails**: Input/output validation for agents and tools to ensure data quality, prevent invalid operations, and ensure security by preventing sensitive data from propagating. The SDK supports agent input/output guardrails and tool input/output guardrails.
 
 This framework enables the multi-agent orchestration shown in the [System Architecture Diagram](#System-Architecture-Diagram), where agents can invoke other agents as tools, creating a flexible and composable system.
 
@@ -389,6 +391,7 @@ Understanding the [System Architecture Diagram](#System-Architecture-Diagram), e
   - Saving successful test files to output directory (only files with `status='success'`)
   - Generating analysis reports with Python file path, status, and test file name
 - **Tools**: File writing
+- **Guardrails**: Tool input guardrail is used to prevent unsuccessfully generated test files (files that did not pass code review and test run) from being written to the file system. This behavior was encountered when testing with `gpt-4o-mini`, where the Unit Test Analyzer Agent sometimes attempts to write files regardless of generation status (even after extensive prompt engineering effort).
 
 ## Evaluator-Optimizer Pattern Details
 
