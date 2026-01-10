@@ -155,7 +155,7 @@ The repository includes an **_example project_** under `examples/my-project/` th
    CODE_REVIEWER_API_KEY=sk-your-api-key-here
 
    SUPPORTING_AGENTS_PROVIDER=openai
-   SUPPORTING_AGENTS_MODEL=gpt-4.1-nano
+   SUPPORTING_AGENTS_MODEL=gpt-4o-mini
    SUPPORTING_AGENTS_API_KEY=sk-your-openai-api-key-here
    ```
    
@@ -195,7 +195,7 @@ testai [--env-file .env] [--verbose] /path/to/your/project_root
    - Generated test file name (only for successful generations)
    - Token usage summary with detailed breakdown (total, input, output, cached, and reasoning tokens)
 
-<img width="1665" height="819" alt="image" src="https://github.com/user-attachments/assets/8e9f2f01-f69a-4474-9edd-87be5bdf4cf0" />
+<img width="1230" height="887" alt="image" src="https://github.com/user-attachments/assets/6b86f8b1-c9c4-4797-bddc-48995b36fbd5" />
 
 
 ## Output
@@ -245,7 +245,7 @@ The workflow uses agent-specific environment variables that allow you to configu
 
 **Supporting Agents Configuration (OPTIONAL):**
 - **`SUPPORTING_AGENTS_PROVIDER`**: Provider name (e.g., "openai"). If using a non-OpenAI provider, it must support OpenAI-compatible endpoints (optional)
-- **`SUPPORTING_AGENTS_MODEL`**: Model identifier (e.g., "gpt-4.1-nano") (optional)
+- **`SUPPORTING_AGENTS_MODEL`**: Model identifier (e.g., "gpt-4o-mini") (optional)
 - **`SUPPORTING_AGENTS_API_KEY`**: API key for the provider (optional)
 - **`SUPPORTING_AGENTS_BASE_URL`**: Base URL (required for non-OpenAI providers only, leave empty for OpenAI) (optional)
 
@@ -718,7 +718,7 @@ This section documents the LLM providers and models that have been tested with t
 - **Tested Models**:
   - **Unit Test Generator**: `gpt-5.1-codex-mini`
   - **Code Reviewer**: `gpt-5-mini`
-  - **Supporting Agents** (Import Path Resolver, Test Runner, Test Analyzer, Orchestrator): `gpt-4.1-nano`, `gpt-4o-mini`
+  - **Supporting Agents** (Import Path Resolver, Test Runner, Test Analyzer, Orchestrator): `gpt-4o-mini`
 
 ### Other Providers with OpenAI Compatible Endpoints
 
