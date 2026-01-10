@@ -295,14 +295,17 @@ When modifying an existing test suite based on Test Run Failures or Code Review 
 
 ## Root Cause Diagnosis & Bug Tracking (xfail) Rules
 
-When iterating on failed tests, you must perform a mandatory root-cause analysis to distinguish between a Test Defect and a Target Function Bug:
-- Logic Verification: If a test fails, determine if the failure is caused by an error in your test logic or a genuine bug in the target source code.
-- Target Bug Handling: If the test case is logically correct but the target function produces incorrect results or behavior, 
-  then you must not "fix" the test to pass the incorrect behavior. Instead:
-  - Apply the @pytest.mark.xfail(reason="...") marker to the specific failing test.
-  - The reason string must provide a concise technical explanation of the bug found in the target function.
-- Persistence Constraint: Once an xfail marker is applied due to a target code defect, it is permanent. 
-  You are strictly prohibited from removing this marker in future iterations unless the source code itself is updated to fix the reported bug.
+When iterating on failed tests, you must perform a mandatory root-cause analysis on reported pytest failures 
+to distinguish between a Test Defect and a Target Function Bug i.e a bug in the source code:
+
+- If pytest fails due to an error originating from the python file itself i.e the source code 
+  (e.g. SyntaxError, ImportError, runtime exception inside the tested module) 
+  and NOT from a failed assertion in the test itself then treat the failure as a source code bug 
+  and mark the affected tests with @pytest.mark.xfail(reason="Bug in source code").
+  The @pytest.mark.xfail marker has to be added directly on the test functions themselves 
+  i.e not on the test class, not in a helper function but rather directly on the tests function themselves.
+- Once an xfail marker is applied due to a bug in the source code then it is permanent i.e you are strictly prohibited from removing 
+  the xfail marker in future iterations unless the source code itself is updated to fix the reported bug.
 
 ## Import Instructions
 
@@ -416,6 +419,12 @@ You ALWAYS use your provided tools to get the code review status after the code 
    def test_zoo(param, value):
       assert boo(param) == value
    ```
+
+7. When reviewing tests, inspect the target python file for obvious syntax errors or runtime-breaking defects 
+   (e.g. SyntaxError, missing return, invalid call, unhandled exception paths). 
+   If such a defect is present, a @pytest.mark.xfail marker has to be exist directly on the test functions themselves AND
+   You MUST treat any @pytest.mark.xfail in the tests as justified. 
+   Do NOT ask to remove or change xfail even if the test logic appears correct.
 
   ## Mocking Rules (CRITICAL)
 - Speculative Mocking Prohibition: You are strictly forbidden from suggesting mocks for dependencies that do not exist in the current implementation.
