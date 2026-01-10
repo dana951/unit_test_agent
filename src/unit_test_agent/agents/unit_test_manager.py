@@ -34,7 +34,7 @@ from .tools import (build_project_structure_tree,
                     get_test_run_status)
 from .tokenizer import Tokenizer
 from ..logger import get_logger
-from ..utils import set_openai_api_key_if_needed, to_pretty_json
+from ..utils import set_openai_api_key_if_needed
 
 DEFAULT_MAX_TURNS = 15
 
@@ -90,7 +90,9 @@ class UnitTestManager:
         else:
             # Fallback to unit test generator configuration
             self.model_supporting = self.model_unit_test
-
+        self.logger.info(f"[Unit Test Manager] Unit Test Agent Module: '{self.model_unit_test}', "\
+                         f"Code Reviewer Module: '{self.model_code_review}', "\
+                         f"Supporting Agents Module: '{self.model_supporting}'")
 
         # Configure model settings to disable parallel tool calls
         model_settings = ModelSettings(
@@ -196,12 +198,12 @@ class UnitTestManager:
    
     async def _on_handoff(self, ctx: RunContextWrapper[None], input_data: UnitTestGenerationResults):
         
-        self.logger.debug(f"_on_handoff Hook method called...")
+        self.logger.debug(f"[Unit Test Manager] _on_handoff Hook method called...")
 
-        self.logger.debug(f"_on_handoff Hook method 'unit_test_generation_results' is: "\
+        self.logger.debug(f"[Unit Test Manager] _on_handoff Hook method 'unit_test_generation_results' is: "\
                 f"\n{input_data.unit_test_generation_results}")
 
-        self.logger.debug(f"_on_handoff Hook method 'output_directory' is: "\
+        self.logger.debug(f"[Unit Test Manager] _on_handoff Hook method 'output_directory' is: "\
                 f"\n{input_data.output_directory}")
 
         self.handoff_message_data["unit_test_generation_results"] = [item.model_dump_json(indent=2)\
@@ -247,7 +249,7 @@ class UnitTestManager:
 
         # First, we'll remove any tool-related messages from the message history
         handoff_message_data = handoff_filters.remove_all_tools(handoff_message_data)
-        self.logger.debug(f"After remove_all_tools from the HandoffInputData handoff_message_data: {handoff_message_data}")
+        self.logger.debug(f"[Unit Test Manager] After remove_all_tools from the HandoffInputData handoff_message_data: {handoff_message_data}")
         
         new_instructions = dedent(f"""
         Analyze the unit tests generation results for ALL the python files 
@@ -270,7 +272,7 @@ class UnitTestManager:
             {"role": "user", "content": new_instructions}
         ]
 
-        self.logger.debug(f"new history to send to the hanoff Analyzer agent:\n\n {history}")
+        self.logger.debug(f"[Unit Test Manager] new history to send to the hanoff Analyzer agent:\n\n {history}")
        
 
         return HandoffInputData(
@@ -284,7 +286,7 @@ class UnitTestManager:
         """Get the corresponding model from the provider.
         
         Args:
-            provider: Provider name (e.g., "openai", "google")
+            provider: Provider name (e.g., "openai")
             model: Model identifier
             api_key: API key for the provider
             base_url: Base URL (required for non-OpenAI providers only)

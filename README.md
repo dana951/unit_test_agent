@@ -128,7 +128,7 @@ graph LR
 - Docker (for isolated test execution)
 - `pyproject.toml` in your project root
 - Modern Python project structure (src-layout with proper package structure). See [Python Packaging User Guide](https://packaging.python.org/en/latest/tutorials/packaging-projects/) for details
-- OpenAI API key or compatible LLM provider (must support OpenAI `responses` endpoint)
+- OpenAI API key or compatible LLM provider (models with OpenAI compatible endpoints). See [Tested Providers](#tested-providers) section for tested models and providers
 
 ### Quick Start
 
@@ -226,7 +226,7 @@ The workflow uses agent-specific environment variables that allow you to configu
 2. **Cost Optimization**: Optional separate configuration for supporting agents that perform simpler tasks
 
 **Unit Test Generator Configuration:**
-- **`UNIT_TEST_GENERATOR_PROVIDER`**: Provider name (e.g., "openai", "google", "deepseek", "groq") (required)
+- **`UNIT_TEST_GENERATOR_PROVIDER`**: Provider name (e.g., "openai"). If using a non-OpenAI provider, it must support OpenAI-compatible endpoints (required)
 - **`UNIT_TEST_GENERATOR_MODEL`**: Model identifier (e.g., "gpt-5.1-codex-mini") (required)
 - **`UNIT_TEST_GENERATOR_API_KEY`**: API key for the provider (required)
 - **`UNIT_TEST_GENERATOR_BASE_URL`**: Base URL (required for non-OpenAI providers only, leave empty for OpenAI)
@@ -235,7 +235,7 @@ The workflow uses agent-specific environment variables that allow you to configu
 **Recommendation**: Use high-capability model with strong reasoning capabilities.
 
 **Code Reviewer Configuration:**
-- **`CODE_REVIEWER_PROVIDER`**: Provider name (e.g., "openai", "google", "deepseek", "groq") (required)
+- **`CODE_REVIEWER_PROVIDER`**: Provider name (e.g., "openai"). If using a non-OpenAI provider, it must support OpenAI-compatible endpoints (required)
 - **`CODE_REVIEWER_MODEL`**: Model identifier (e.g., "gpt-5-mini") (required)
 - **`CODE_REVIEWER_API_KEY`**: API key for the provider (required)
 - **`CODE_REVIEWER_BASE_URL`**: Base URL (required for non-OpenAI providers only, leave empty for OpenAI)
@@ -244,7 +244,7 @@ The workflow uses agent-specific environment variables that allow you to configu
 **Recommendation**: Use high-capability model with strong reasoning capabilities.
 
 **Supporting Agents Configuration (OPTIONAL):**
-- **`SUPPORTING_AGENTS_PROVIDER`**: Provider name (e.g., "openai", "google", "deepseek", "groq") (optional)
+- **`SUPPORTING_AGENTS_PROVIDER`**: Provider name (e.g., "openai"). If using a non-OpenAI provider, it must support OpenAI-compatible endpoints (optional)
 - **`SUPPORTING_AGENTS_MODEL`**: Model identifier (e.g., "gpt-4.1-nano") (optional)
 - **`SUPPORTING_AGENTS_API_KEY`**: API key for the provider (optional)
 - **`SUPPORTING_AGENTS_BASE_URL`**: Base URL (required for non-OpenAI providers only, leave empty for OpenAI) (optional)
@@ -714,17 +714,38 @@ This section documents the LLM providers and models that have been tested with t
 
 ### OpenAI
 
-- **Model**: `gpt-4o-mini`
 - **Status**: ✅ Tested and verified
-- **Use Case**: Unit Test Generator, Import Path Resolver, Test Runner, Test Analyzer, Orchestrator
+- **Tested Models**:
+  - **Unit Test Generator**: `gpt-5.1-codex-mini`
+  - **Code Reviewer**: `gpt-5-mini`
+  - **Supporting Agents** (Import Path Resolver, Test Runner, Test Analyzer, Orchestrator): `gpt-4.1-nano`, `gpt-4o-mini`
+
+### Other Providers with OpenAI Compatible Endpoints
+
+- **Status**: ⏳ Not Tested
+- **Note**: If you want to try other LLM providers, they must support OpenAI compatible endpoints. These have not been tested and may not work with the workflow.
 
 ### Google/Gemini
 
-- **Status**: ⏳ Pending testing
-- **Expected Use Case**: Code Reviewer (when `CODE_REVIEWER_PROVIDER=google`)
+- **Status**: ❌ Not Supported
+- **Reason**: Gemini models have fundamental incompatibilities with the workflow's structured outputs and tool calling requirements. See [Known Issues - Gemini Model Incompatibility](#gemini-model-incompatibility) for details.
 
 
 ## Known Issues
+
+#### Gemini Model Incompatibility
+
+**Issue**: Various Gemini model families exhibit incompatibilities that prevent their use in the workflow. The workflow requires reliable structured outputs and tool calling capabilities for agents that use function tools with structured output validation.
+
+- **Root Cause**: 
+  - **Gemini 2.5 family**: Does not support structured outputs (JSON mode) in combination with tool calling within the same conversation context. When function calling is combined with structured outputs, models reject structured output requests with `INVALID_ARGUMENT: Function calling with a response mime type: 'application/json' is unsupported`
+  - **Gemini 2.0 Flash**: Exhibits non-deterministic tool calling behavior with infinite loops of tool invocations
+  - **Gemini 3 Flash Preview**: Encounters 400 bad request errors
+- **Affected Models**: Gemini 2.5 family, Gemini 2.0 Flash, Gemini 3 Flash Preview
+- **Impact**: Cannot use Gemini models for any agent role in the workflow
+- **References**: 
+  - [OpenAI Agents SDK Issue #236](https://github.com/openai/openai-agents-python/issues/236)
+  - [Google Genai SDK Issue #706](https://github.com/googleapis/python-genai/issues/706)
 
 #### Docker SDK Heredocs Support
 
