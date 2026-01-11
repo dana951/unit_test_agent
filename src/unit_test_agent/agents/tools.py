@@ -145,20 +145,21 @@ def write_file_content(file_path: str, file_content: str) -> dict[str, str]:
 write_file_content.tool_input_guardrails = [abort_status_guardrail]
 
 
-def abort_if_wrong_test_run_tool_call_order(test_file_name: str, tool_name: str, unique_test_run_id: str) -> dict[str, str]:
+def abort_if_wrong_test_run_tool_call_order(test_file_name: str, tool_name: str, unique_test_run_id: str) -> dict[str, str] | None:
     """Abort if wrong tool call order detected during the test run process
     Args:
         test_file_name: The name of the test file.
         tool_name: The name of the tool.
         unique_test_run_id: The unique test run id.
     Returns:
-        A dictionary containing the following keys:
+        A dictionary containing the following keys (or None if no wrong tool call order is detected):
         - test_file: The name of the test file.
         - status: The status of the test run.
         - message: The message returned.
     """
     # Note - Not checking if Code Review Approved, because if we got here with correct 
-    # 'unique_test_run_id', then Code Review must be Approved because all the relevant checks was done before by the is_test_run_allowed tool
+    # 'unique_test_run_id', then Code Review must be Approved because all the relevant checks was done before
+    # by the is_test_run_allowed tool
     # which checked and generated the 'unique_test_run_id'
 
     if test_file_name not in test_run_state_management:
@@ -233,9 +234,12 @@ def run_unit_test(
         - output: The output of the unit test run operation. Here are the pytest unit test run results.
     """
 
-    abort_if_wrong_test_run_tool_call_order(test_file_name=unit_test_file_name,\
-                                            tool_name="run_unit_test",\
-                                            unique_test_run_id=unique_test_run_id)
+    res = abort_if_wrong_test_run_tool_call_order(test_file_name=unit_test_file_name,\
+                                                  tool_name="run_unit_test",\
+                                                  unique_test_run_id=unique_test_run_id)
+    if res:
+        return res
+
     # "Marking" this tool as called once
     test_run_state_management[unit_test_file_name]['is_run_unit_test_tool_called'] = True
 
@@ -593,43 +597,12 @@ def get_test_run_status(test_file_name: str, returncode: int, unique_test_run_id
         - status: The status of the test run.
         - message: The message returned by the get test run status operation.
     """
-    # Note - Not checking if Code Review Approved, because if we got here with correct 
-    # 'unique_test_run_id', then Code Review must be Approved because all the relevant checks was done before by the is_test_run_allowed tool
-    # which checked and generated the 'unique_test_run_id'
 
-    # Commented this because Move this Logic to the abort_if_wrong_test_run_tool_call_order function
-    # if test_file_name not in test_run_state_management:
-    #     log_message = f"🛠️ [TOOL: get_test_run_status] Blocking Test Run, Wrong LLM behavior. \
-    #     Wrong Tool Call Order for test file '{test_file_name}'."
-    #     logger.warning(f"{log_message}")
-        
-    #     res = {
-    #         "test_file": test_file_name,
-    #         "status": "ABORTED",
-    #         "message": "Wrong Tool Call Order, ABORTING the test run process."
-    #     }
-
-    #     return res
-
-    # # Verify if Wrong LLM behaviour
-    # # If So, we just report, Do not update the test run state management
-    # state_managed_unique_test_run_id = test_run_state_management[test_file_name]['unique_test_run_id']
-    # if state_managed_unique_test_run_id != unique_test_run_id:
-    #     log_message = f"🛠️ [TOOL: get_test_run_status] Blocking Test Run, Wrong LLM behavior. \
-    #     'get_test_run_status' tool called with wrong unique test run id.\
-    #         Expected unique test run id: '{state_managed_unique_test_run_id}' but got '{unique_test_run_id}' for test file '{test_file_name}'."
-    #     logger.warning(f"{log_message}")
-
-    #     res = {
-    #         "test_file": test_file_name,
-    #         "status": "ABORTED",
-    #         "message": "get_test_run_status' tool called with wrong unique test run id, ABORTING the test run process."
-    #     }
-    #     return res
-
-    abort_if_wrong_test_run_tool_call_order(test_file_name=test_file_name,\
-                                            tool_name="get_test_run_status",\
-                                            unique_test_run_id=unique_test_run_id)
+    res = abort_if_wrong_test_run_tool_call_order(test_file_name=test_file_name,\
+                                                  tool_name="get_test_run_status",\
+                                                  unique_test_run_id=unique_test_run_id)
+    if res:
+        return res
 
     # "Marking" this tool as called once
     test_run_state_management[test_file_name]['is_get_test_run_status_tool_called'] = True
@@ -650,7 +623,7 @@ def get_test_run_status(test_file_name: str, returncode: int, unique_test_run_id
 
     message = f"The Test Run Status is '{status}'"
 
-    log_message = f"Finished Test Run {test_runs_remaining_attempts} attempt for test file '{test_file_name}'. Status: '{status}' [Release state Lock]"
+    log_message = f"🛠️ [TOOL: get_test_run_status] Finished Test Run {test_runs_remaining_attempts} attempt for test file '{test_file_name}'. Status: '{status}' [Release state Lock]"
 
     # Update the status in the code review state management and Release the lock
     test_run_state_management[test_file_name]['test_run_progress_status'] = status
