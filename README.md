@@ -261,8 +261,7 @@ The workflow uses agent-specific environment variables that allow you to configu
 
 - `MAX_CONSECUTIVE_CODE_REVIEWS`: Maximum consecutive code review attempts allowed after each unit test code modification (default: 3) (Optional)
 - `MAX_TEST_RUNS`: Maximum test run attempts allowed (default: 3) (Optional)
-- `MAX_TURNS`: The maximum number of turns to run the agent for. A turn is defined as one AI invocation (including any   
-               tool calls that might occur) (default: 15) (Optional)
+- `MAX_TURNS`: The maximum number of turns to run the agent for. A turn is defined as one AI invocation (including any tool calls that might occur) (default: 15) (Optional)
    
 > **Note**: See the [Evaluator-Optimizer Pattern Details](#evaluator-optimizer-pattern-details) section for a detailed explanation of how these variables control the iterative refinement process.
 
@@ -274,13 +273,13 @@ The workflow uses agent-specific environment variables that allow you to configu
 
 **Cost Optimization (Supporting Agents):**
 - **Supporting Agents** (Import Path Resolver, Test Runner, Test Analyzer, Orchestrator) perform simpler tasks that don't require complex reasoning:
-  - Import Path Resolver: Pattern matching and file structure analysis
+  - Import Path Resolver: Building project structure and mapping file paths to Python import paths
   - Test Runner: Executing tests and reporting results
   - Test Analyzer: Aggregating and formatting results
   - Orchestrator: Coordinating workflow
-- These agents are called frequently (especially Test Runner during iterative fixes), making cost-efficient models ideal for significant cost savings without quality degradation.
+- Some of these agents are called frequently (especially Test Runner during iterative fixes), making cost-efficient models ideal for significant cost savings without quality degradation.
 
-> **Note**: For reference of the environment variables (example: base urls) and config examples refer to `.env.example` file located under the `unit_test_agent` root folder
+> **Note**: For reference of the environment variables and config examples refer to `.env.example` file located under the `unit_test_agent` root folder
 
 
 ## Further Reading
@@ -289,7 +288,7 @@ The workflow uses agent-specific environment variables that allow you to configu
 - [Agent Roles & Responsibilities](#agent-roles--responsibilities)
 - [Evaluator-Optimizer Pattern Details](#evaluator-optimizer-pattern-details)
 - [Tool Call Order Management and Non-Deterministic LLM Handling](#tool-call-order-management-and-non-deterministic-llm-handling)
-- [Infrastructure (Docker Image Lifecycle Management)](#infrastructure-docker-image-lifecycle-management)
+- [Infrastructure - Docker Image Lifecycle Management](#infrastructure---docker-image-lifecycle-management)
 - [Project Structure](#project-structure)
 - [Limitations & Future Improvements](#limitations--future-improvements)
 - [Tested Providers](#tested-providers)
@@ -550,6 +549,7 @@ agent = Agent(
 
 This configuration is applied to:
 - Unit Test Generator Agent
+- Unit Test Analyzer Agent
 - Code Reviewer Agent  
 - Test Runner Agent
 
