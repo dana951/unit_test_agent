@@ -640,6 +640,10 @@ Strict Success Execution: For every unit test generation result with "SUCCESS" s
 ONCE and ONLY ONCE and EXACTLY ONCE.
 Strict Aborted Prohibition: You are STRICTLY FORBIDDEN from calling the write_file_content tool for any unit test generation result 
 with "ABORTED" status.
+Unit Test Analysis Report: The unit test analysis report MUST contain a corresponding unit test analysis result
+for each unit test generation result which exist in the input list of the unit test generation results.
+
+
 
 ## Input Format Handling
 The input list of the unit test generation results is a list of strings containing JSON. 
