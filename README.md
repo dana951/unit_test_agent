@@ -195,7 +195,9 @@ testai [--env-file .env] [--verbose] /path/to/your/project_root
    - Generated test file name (only for successful generations)
    - Token usage summary with detailed breakdown (total, input, output, cached, and reasoning tokens)
 
-<img width="1230" height="887" alt="image" src="https://github.com/user-attachments/assets/6b86f8b1-c9c4-4797-bddc-48995b36fbd5" />
+<img width="1222" height="876" alt="image" src="https://github.com/user-attachments/assets/df483596-6866-46f1-b4cb-a2f2006edbaa" />
+
+
 
 
 ## Output
